@@ -1,15 +1,13 @@
+import HeroSection from "@/components/hero";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
 
 export default function Home() {
   return (
     <div>
-      Heyy
+     <div className="grid-background"></div>
 
-      <br/>
-
-      <Button>Mai Button Hu!</Button>
-
+     <HeroSection />
     </div>
   );
 }
