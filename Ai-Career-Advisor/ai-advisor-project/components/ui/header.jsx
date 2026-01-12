@@ -23,21 +23,21 @@ import {
 const Header = () => {
   return (
     <header className="fixed top-0 w-full border-b bg-background/80 backdrop-blur-md z-50 supports-[backdrop-filter]:bg-background/60">
-      <nav className="container mx-auto px-4 h-16 flex item-center justify-between">
+      <nav className="container mx-auto px-4 h-16 flex items-center justify-between">
         <Link href="/">
           <Image
-            src="/logo2.jpg"
+            src="/logo.png"
             alt="FY Project Logo"
             width={100}
-            height={60}
-            className="h-30 py-1 w-auto object-contain"
+            height={30}
+            className="h-16 py-1 w-auto object-contain"
           />
         </Link>
 
         <div className="flex items-center space-x-2 md:space-x-4">
           <SignedIn>
             <Link href={"/dashboard"}>
-              <Button varient="outline">
+              <Button variant="outline">
                 <LayoutDashboard className="h-4 w-4" />
                 <span className="hidden md:block">Industry Insights</span>
               </Button>
