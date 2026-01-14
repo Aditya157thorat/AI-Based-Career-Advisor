@@ -1,83 +1,101 @@
-import HeroSection from "@/components/hero";
+import React from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { features } from "@/data/features";
-import Image from "next/image";
-import { Card } from "@/components/ui/card";
-import { CardContent } from "@/components/ui/card";
-import { howItWorks } from "@/data/howItWorks";
-import { testimonial } from "@/data/testimonial";
+import { Card, CardContent } from "@/components/ui/card";
+import HeroSection from "@/components/hero";
 import {
   Accordion,
+  AccordionContent,
   AccordionItem,
   AccordionTrigger,
-  AccordionContent
-} from "@radix-ui/react-accordion";
+} from "@/components/ui/accordion";
+import Image from "next/image";
+
+import { features } from "@/data/features";
+import { testimonial } from "@/data/testimonial";
 import { faqs } from "@/data/faqs";
-import { ChevronDown } from "lucide-react";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { howItWorks } from "@/data/howItWorks";
 
-export default function Home() {
+export default function LandingPage() {
   return (
-    <div>
-      <div className="grid-background"></div>
+    <>
+      <div className="grid-background" />
 
+      {/* Hero */}
       <HeroSection />
-      <section className="w-full py-12 md:py-24 lg:py-32 bg-background">
+
+      {/* Features */}
+      <section className="w-full py-12 md:py-24 lg:py-32">
         <div className="container mx-auto px-4 md:px-6">
-          <h2 className="text-3x1 font-bold tracking-tighter text-center mb-12">
-            Powerful Tools for Smarter Career Decisions
+          <h2 className="text-3xl font-bold tracking-tight text-center mb-12">
+            Powerful Features for Your Career Growth
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-6x1 mx-auto">
-            {features.map((feature) => (
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-6xl mx-auto">
+            {features.map((feature, index) => (
               <Card
-                key={feature.id}
-                className="border-2 hover:border-primary transition-colors duration-300 "
+                key={index}
+                className="border hover:border-primary transition-colors"
               >
-                <CardContent className="pt-6 text-center flex flex-col items-center">
-                  <div className="flex flex-col items-center justify-center">
-                    {feature.icon}
-                    <h3 className="text-xl font-bold mb-2">{feature.title}</h3>
-                    <p>{feature.description}</p>
-                  </div>
+                <CardContent className="pt-6 text-center flex flex-col items-center space-y-3">
+                  {feature.icon}
+                  <h3 className="text-xl font-semibold">{feature.title}</h3>
+                  <p className="text-muted-foreground text-sm">
+                    {feature.description}
+                  </p>
                 </CardContent>
               </Card>
             ))}
           </div>
         </div>
       </section>
-      <section className="w-full py-12 md:py-24 lg:py-32 bg-muted/50">
+
+      {/* Stats */}
+      <section className="w-full py-12 md:py-24 bg-muted/50">
         <div className="container mx-auto px-4 md:px-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-6x1 mx-auto">
-            <div className="flex flex-col items-center justify-center space-y-2">
-              <h3 className="text-4x1 font-bold">Multiple</h3>
-              <p className="text-muted-foreground">Industries & Career Paths</p>
-            </div>
-            <div className="flex flex-col items-center justify-center space-y-2">
-              <h3 className="text-4x1 font-bold">1,000+</h3>
-              <p className="text-muted-foreground">
-                Interview Scenarios Covered
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 max-w-4xl mx-auto text-center">
+            <div>
+              <h3 className="text-4xl font-bold tracking-tight">50+</h3>
+              <p className="mt-1 text-sm uppercase tracking-wide text-muted-foreground">
+                Career Domains Covered
               </p>
             </div>
-            <div className="flex flex-col items-center justify-center space-y-2">
-              <h3 className="text-4x1 font-bold">High Success</h3>
-              <p className="text-muted-foreground">Positive User Outcomes</p>
+
+            <div>
+              <h3 className="text-4xl font-bold tracking-tight">1,000+</h3>
+              <p className="mt-1 text-sm uppercase tracking-wide text-muted-foreground">
+                Practice Questions
+              </p>
             </div>
-            <div className="flex flex-col items-center justify-center space-y-2">
-              <h3 className="text-4x1 font-bold">Always On</h3>
-              <p className="text-muted-foreground">AI Support Anytime</p>
+
+            <div>
+              <h3 className="text-4xl font-bold tracking-tight">95%</h3>
+              <p className="mt-1 text-sm uppercase tracking-wide text-muted-foreground">
+                Positive User Feedback
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-4xl font-bold tracking-tight">24/7</h3>
+              <p className="mt-1 text-sm uppercase tracking-wide text-muted-foreground">
+                AI Assistance
+              </p>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="w-full py-12 md:py-24 lg:py-32 bg-background">
+      {/* How it works */}
+      <section className="w-full py-12 md:py-24">
         <div className="container mx-auto px-4 md:px-6">
-          <div className="text-center max-w-3x1 mx-auto mb-12">
-            <h2 className="text-3x1 font-bold mb-4">How it works</h2>
-            <p>Four simple steps to accelarate your career growth</p>
+          <div className="text-center max-w-3xl mx-auto mb-12">
+            <h2 className="text-3xl font-bold mb-4">How It Works</h2>
+            <p className="text-muted-foreground">
+              A simple, guided approach to career clarity
+            </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-6x1 mx-auto">
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 max-w-6xl mx-auto">
             {howItWorks.map((item, index) => (
               <div
                 key={index}
@@ -86,56 +104,51 @@ export default function Home() {
                 <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
                   {item.icon}
                 </div>
-                <h2 className="font-semibold text-xl">{item.title}</h2>
-                <p className="text-muted-foreground">{item.description}</p>
+                <h3 className="font-semibold text-lg">{item.title}</h3>
+                <p className="text-muted-foreground text-sm">
+                  {item.description}
+                </p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="w-full py-12 md:py-24 lg:py-32 bg-muted/50">
+      {/* Testimonials */}
+      <section className="w-full py-12 md:py-24 bg-muted/50">
         <div className="container mx-auto px-4 md:px-6">
-          <h2 className="text-3x1 font-bold tracking-tighter text-center mb-12">
-            What Ours Users Say
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6x1 mx-auto">
-            {testimonial.map((testimonial, index) => (
-              <Card key={index} className="bg-background">
-                <CardContent className="pt-6">
-                  <div className="flex flex-col space-y-4">
-                    <div className="flex items-center space-x-4">
-                      <div className="relative h-12 w-12 flex-shrink-0">
-                        <Image
-                        width={40}
-                        height={40}
-                        src={testimonial.image}
-                        alt={testimonial.author}
-                        className="rounded-full object-cover border-2 border-primary/20"
-                      />
-                      </div>
-                      <div>
-                        <p className="font-semibold">{testimonial.author}</p>
-                        <p className="text-sm text-muted-foreground">
-                          {testimonial.role}
-                        </p>
-                        <p className="text-sm text-primary">
-                          {testimonial.company}
-                        </p>
-                      </div>
-                    </div>
-                    <blockquote>
-                      <p className="test-muted-foreground italic relative">
-                        <span className="text-3xl text-primary absolute -top-4 -left-2">
-                          &quot;
-                        </span>
-                        {testimonial.quote}
-                        <span className="text-3xl text-primary absolute -bottom-4">
-                          &quot;
-                        </span>
+          <div className="text-center max-w-3xl mx-auto mb-12">
+            <h2 className="text-3xl font-bold mb-4">
+              Real Experiences. Real Direction.
+            </h2>
+            <p className="text-muted-foreground">
+              Insights from students and professionals navigating their careers
+              with AI guidance.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+            {testimonial.map((item, index) => (
+              <Card key={index}>
+                <CardContent className="pt-6 space-y-4">
+                  <div className="flex items-center gap-4">
+                    <Image
+                      src={item.image}
+                      alt={item.author}
+                      width={40}
+                      height={40}
+                      className="rounded-full border border-primary/20"
+                    />
+                    <div>
+                      <p className="font-semibold">{item.author}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {item.role}
                       </p>
-                    </blockquote>
-                  </div>  
+                      <p className="text-sm text-primary">{item.company}</p>
+                    </div>
+                  </div>
+
+                  <p className="text-muted-foreground italic">“{item.quote}”</p>
                 </CardContent>
               </Card>
             ))}
@@ -143,58 +156,62 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="w-full py-12 md:py-24 lg:py-32 bg-background">
+      {/* FAQ */}
+      <section className="w-full py-12 md:py-24">
         <div className="container mx-auto px-4 md:px-6">
-          <div className="text-center max-w-3x1 mx-auto mb-12">
-            <h2 className="text-3x1 font-bold mb-4">
-              Frequently Asked Questions
-            </h2>
+          <div className="text-center max-w-3xl mx-auto mb-12">
+            <h2 className="text-3xl font-bold mb-4">Need More Clarity? </h2>
             <p className="text-muted-foreground">
-              Find answers to common questions about our platform
+              Answers to common questions about using Aivise for your career
+              journey.
             </p>
           </div>
-          <div className="max-w-6x1 mx-auto">
-            <Accordion type="single" collapsible className="w-full">
-              
-            {faqs.map((faq, index) => (
-                <AccordionItem key={index} value={`item-${index}`} className="border-b">
-                  <AccordionTrigger 
-                    className="flex justify-between items-center py-4 text-left w-full font-medium hover:text-primary transition-colors">
-                    {faq.question}
-                    <ChevronDown className="w-5 h-5 transition-transform duration-200 data-[state=open]:rotate-180" />
-                  </AccordionTrigger>
-                  <AccordionContent 
-                    className="text-muted-foreground pb-4">
-                    {faq.answer}
-                  </AccordionContent>
+
+          <div className="max-w-3xl mx-auto">
+            <Accordion type="single" collapsible>
+              {faqs.map((faq, index) => (
+                <AccordionItem key={index} value={`faq-${index}`}>
+                  <AccordionTrigger>{faq.question}</AccordionTrigger>
+                  <AccordionContent>{faq.answer}</AccordionContent>
                 </AccordionItem>
-            ))}
+              ))}
             </Accordion>
           </div>
         </div>
       </section>
 
-      <section className="w-full">
-        <div className="mx-auto py-24 gradient rounded-lg">
-          <div className="flex flex-col items-center justify-center space-y-4 text-center max-w-3xl mx-auto">
-            <h2 className="text-3x1 font-bold tracking-tighter text-primary-foreground sm:text-4xl md:text-5xl">
-              Ready to Accelerate Your Career?
-            </h2>
-            <p className="mx-auto max-w-[600px] text-primary-foreground/80 md:text-xl">
-              Join thousands of professionals who are advancing their careers with AI-powered guidance.
-            </p>
-            <Link href="/dashboard" passHref>
-              <Button
-                size="lg"
-                variant="secondary"
-                className="h-11 mt-5 animate-bounce"
-              >
-                Start Your Journey Today <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </Link>
-          </div>
+      {/* Final CTA */}
+      <section className="relative w-full py-24 overflow-hidden">
+        {/* Background */}
+        <div className="absolute inset-0 bg-gradient-to-br from-primary/70 via-primary/40 to-background" />
+        <div className="absolute inset-0 bg-black/50" />
+
+        {/* Content */}
+        <div className="relative z-10 max-w-3xl mx-auto text-center px-4 space-y-6">
+          <h2 className="text-4xl md:text-5xl font-extrabold text-white">
+            Build Clarity Into Your Career
+          </h2>
+
+          <p className="md:text-xl text-white/80">
+            Aivise helps you move forward with confidence using AI-driven
+            insights tailored to your skills and goals.
+          </p>
+
+          <Button
+            size="lg"
+            variant="outline"
+            className="
+    mt-4
+    border-white
+    text-white
+    hover:bg-white hover:text-primary
+    transition-colors
+  "
+          >
+            Explore Your Path →
+          </Button>
         </div>
       </section>
-    </div>
+    </>
   );
 }

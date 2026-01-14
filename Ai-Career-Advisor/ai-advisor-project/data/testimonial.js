@@ -1,26 +1,26 @@
 export const testimonial = [
   {
     quote:
-      "The AI-powered interview prep was a game-changer. Landed my dream job at a top tech company!",
+      "I was unsure about how to prepare for interviews effectively. The structured practice and feedback helped me feel more confident and focused.",
     author: "Sarah Chen",
-    image: "https://randomuser.me/api/portraits/women/75.jpg",
-    role: "Software Engineer",
-    company: "Tech Giant Co.",
+    image: "https://randomuser.me/api/portraits/women/72.jpg",
+    role: "Software Engineering Graduate",
+    company: "Technology Sector",
   },
   {
     quote:
-      "The industry insights helped me pivot my career successfully. The salary data was spot-on!",
-    author: "Michael Rodriguez",
-    image: "https://randomuser.me/api/portraits/men/75.jpg",
-    role: "Product Manager",
-    company: "StartUp Inc.",
+      "The insights helped me understand which roles aligned better with my experience. It made planning my next career move much clearer.",
+    author: "Daniel Foster",
+    image: "https://randomuser.me/api/portraits/men/76.jpg",
+    role: "Product Professional",
+    company: "Startup Environment",
   },
   {
     quote:
-      "My resume's ATS score improved significantly. Got more interviews in two weeks than in six months!",
+      "What stood out was the clarity. Instead of generic advice, I received guidance that actually matched my background and goals.",
     author: "Priya Patel",
-    image: "https://randomuser.me/api/portraits/women/74.jpg",
-    role: "Marketing Director",
-    company: "Global Corp",
+    image: "https://randomuser.me/api/portraits/women/22.jpg",
+    role: "Marketing Professional",
+    company: "Global Organization",
   },
 ];
