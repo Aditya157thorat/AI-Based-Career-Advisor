@@ -2,24 +2,23 @@ import { UserPlus, FileEdit, Users, LineChart } from "lucide-react";
 
 export const howItWorks = [
   {
-    title: "Professional Onboarding",
-    description: "Share your industry and expertise for personalized guidance",
+    title: "Create Your Career Profile",
+    description: "Enter your education, skills, interests, and career goals to build a complete profile.",
     icon: <UserPlus className="w-8 h-8 text-primary" />,
   },
   {
-    title: "Craft Your Documents",
-    description: "Create ATS-optimized resumes and compelling cover letters",
+    title: "AI Analyzes Your Potential",
+    description: "Our AI evaluates your profile using market trends and skill-demand insights.",
     icon: <FileEdit className="w-8 h-8 text-primary" />,
   },
   {
-    title: "Prepare for Interviews",
-    description:
-      "Practice with AI-powered mock interviews tailored to your role",
+    title: "Get Career Recommendations",
+    description: "Receive personalized career paths, learning suggestions, and role guidance.",
     icon: <Users className="w-8 h-8 text-primary" />,
   },
   {
-    title: "Track Your Progress",
-    description: "Monitor improvements with detailed performance analytics",
+    title: "Plan and Grow Confidently",
+    description: "Track progress, improve skills, and make informed career decisions with clarity.",
     icon: <LineChart className="w-8 h-8 text-primary" />,
   },
 ];
