@@ -1,3 +1,4 @@
+"use client"
 import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
 import React from "react";
 import Link from "next/link";

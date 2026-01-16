@@ -1,8 +1,15 @@
-import React from 'react'
+import { industries } from "@/data/industries"
+import OnboardingForm from "@/app/(main)/onboarding/_components/onboarding-form";
+
+
 
 const OnboardingPage = () => {
   return (
-    <div>OnboardingPage</div>
+    <main>
+      
+      <OnboardingForm industries={industries}/>
+
+    </main>
   )
 }
 
