@@ -12,38 +12,83 @@ import {
 } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { generateQuiz, saveQuizResult } from "@/actions/interview";
 import QuizResult from "./quiz-result";
-import useFetch from "@/hooks/use-fetch";
 import { BarLoader } from "react-spinners";
 
-export default function Quiz() {
+export default function Quiz({ questions: propQuestions, mode = "mock-interview" }) {
   // ==================== STATE ====================
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState([]);
   const [showExplanation, setShowExplanation] = useState(false);
+  const [quizData, setQuizData] = useState(propQuestions || []);
+  const [resultData, setResultData] = useState(null);
+  const [savingResult, setSavingResult] = useState(false);
+  const [remainingTime, setRemainingTime] = useState(900); // 15 minutes in seconds
 
-  // ==================== FETCHES ====================
-  const {
-    loading: generatingQuiz,
-    fn: generateQuizFn,
-    data: quizData,
-  } = useFetch(generateQuiz);
+  // ==================== MODE CONFIGURATION ====================
+  const modeConfig = {
+    "quick-practice": {
+      allowBackward: true,
+      strictProgression: false,
+      label: "Quick Practice",
+      description: "Practice freely with navigation controls",
+      enableTimer: false
+    },
+    "role-practice": {
+      allowBackward: true,
+      strictProgression: false,
+      label: "Role-Specific Practice",
+      description: "Practice questions for your specific role",
+      enableTimer: false
+    },
+    "mock-interview": {
+      allowBackward: false,
+      strictProgression: true,
+      label: "Mock Interview",
+      description: "Simulated interview experience",
+      enableTimer: true
+    }
+  };
 
-  const {
-    loading: savingResult,
-    fn: saveQuizResultFn,
-    data: resultData,
-    setData: setResultData,
-  } = useFetch(saveQuizResult);
+  const currentMode = modeConfig[mode] || modeConfig["mock-interview"];
+  const isMockInterview = mode === "mock-interview";
 
   // ==================== EFFECTS ====================
-  // Initialize answers array when quiz is loaded
+  // Initialize answers array when quiz data is available
   useEffect(() => {
-    if (quizData) {
+    if (quizData && quizData.length > 0) {
       setAnswers(new Array(quizData.length).fill(null));
     }
   }, [quizData]);
+
+  // Timer effect - ONLY for Mock Interview mode
+  useEffect(() => {
+    let interval = null;
+    
+    if (isMockInterview && remainingTime > 0 && !resultData) {
+      interval = setInterval(() => {
+        setRemainingTime((prev) => {
+          if (prev <= 1) {
+            // Time expired - end the quiz
+            finishQuiz();
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+    
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [isMockInterview, remainingTime, resultData]);
+
+  // Start timer when quiz begins in Mock Interview mode
+  useEffect(() => {
+    if (quizData.length > 0 && isMockInterview && !resultData) {
+      setRemainingTime(900); // Reset to 15 minutes
+    }
+  }, [quizData, isMockInterview, resultData]);
 
   // ==================== HANDLERS ====================
   const handleAnswer = (answer) => {
@@ -55,10 +100,21 @@ export default function Quiz() {
   const handleNext = () => {
     if (currentQuestion < quizData.length - 1) {
       setCurrentQuestion(currentQuestion + 1);
-      setShowExplanation(false);
+      setShowExplanation(false); // Reset explanation when moving to next question
     } else {
       finishQuiz();
     }
+  };
+
+  const handlePrevious = () => {
+    if (currentQuestion > 0) {
+      setCurrentQuestion(currentQuestion - 1);
+      setShowExplanation(false); // Reset explanation when moving back
+    }
+  };
+
+  const toggleExplanation = () => {
+    setShowExplanation(!showExplanation);
   };
 
   // ==================== CALCULATIONS ====================
@@ -72,14 +128,54 @@ export default function Quiz() {
     return (correct / quizData.length) * 100;
   };
 
+  // Timer formatting for countdown display
+  const formatTime = (seconds) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  // Timer color based on remaining time
+  const getTimerColor = () => {
+    if (remainingTime <= 60) return "text-red-600 bg-red-50 border-red-200"; // Last minute
+    if (remainingTime <= 300) return "text-orange-600 bg-orange-50 border-orange-200"; // Last 5 minutes
+    return "text-green-600 bg-green-50 border-green-200"; // Normal
+  };
+
   // ==================== QUIZ ACTIONS ====================
   const finishQuiz = async () => {
     const score = calculateScore();
+    setSavingResult(true);
+    
     try {
-      await saveQuizResultFn(quizData, answers, score);
+      // Simulate API delay for better UX
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      // Format result for QuizResult component
+      const formattedResult = {
+        quizScore: score,
+        correctCount: Math.round((score / 100) * quizData.length),
+        totalCount: quizData.length,
+        questions: quizData.map((question, index) => ({
+          question: question.question,
+          userAnswer: answers[index],
+          answer: question.correctAnswer,
+          isCorrect: answers[index] === question.correctAnswer,
+          explanation: question.explanation || "This question tests your understanding of key concepts."
+        })),
+        improvementTip: score >= 80 
+          ? "Great job! You have a strong understanding of the concepts." 
+          : score >= 60 
+          ? "Good effort! Review the questions you missed to strengthen your knowledge."
+          : "Keep practicing! Focus on the fundamental concepts and try again."
+      };
+      
+      setResultData(formattedResult);
       toast.success("Quiz completed!");
     } catch (error) {
-      toast.error(error.message || "Failed to save quiz results");
+      toast.error("Failed to complete quiz");
+    } finally {
+      setSavingResult(false);
     }
   };
 
@@ -87,16 +183,10 @@ export default function Quiz() {
     setCurrentQuestion(0);
     setAnswers([]);
     setShowExplanation(false);
-    generateQuizFn();
     setResultData(null);
   };
 
   // ==================== RENDER STATES ====================
-
-  // Loading state: showing quiz generation progress
-  if (generatingQuiz) {
-    return <BarLoader className="mt-4" width={"100%"} color="gray" />;
-  }
 
   // Results state: show completed quiz results
   if (resultData) {
@@ -108,23 +198,17 @@ export default function Quiz() {
   }
 
   // Initial state: prompt to start quiz
-  if (!quizData) {
+  if (!quizData || quizData.length === 0) {
     return (
       <Card className="mx-2">
         <CardHeader>
-          <CardTitle>Ready to test your knowledge?</CardTitle>
+          <CardTitle>No questions available</CardTitle>
         </CardHeader>
         <CardContent>
           <p className="text-muted-foreground">
-            This quiz contains 10 questions specific to your industry and
-            skills. Take your time and choose the best answer for each question.
+            Quiz questions are not available at the moment. Please try again later.
           </p>
         </CardContent>
-        <CardFooter>
-          <Button onClick={generateQuizFn} className="w-full">
-            Start Quiz
-          </Button>
-        </CardFooter>
       </Card>
     );
   }
@@ -133,18 +217,37 @@ export default function Quiz() {
   const question = quizData[currentQuestion];
   const isAnswered = answers[currentQuestion] !== null;
   const isLastQuestion = currentQuestion === quizData.length - 1;
+  const isFirstQuestion = currentQuestion === 0;
+  const canGoBack = currentMode.allowBackward && !isFirstQuestion;
 
   return (
     <Card className="mx-2">
-      {/* Question Header */}
+      {/* Question Header with Mode and Timer */}
       <CardHeader className="pb-4">
         <div className="flex items-center justify-between">
-          <CardTitle>
-            Question {currentQuestion + 1} of {quizData.length}
-          </CardTitle>
-          <span className="text-sm text-muted-foreground">
-            {Math.round((currentQuestion + 1) / quizData.length * 100)}%
-          </span>
+          <div className="flex-1">
+            <CardTitle className="flex items-center gap-2">
+              Question {currentQuestion + 1} of {quizData.length}
+              <span className="text-sm font-normal text-muted-foreground bg-secondary/50 px-2 py-1 rounded">
+                {currentMode.label}
+              </span>
+            </CardTitle>
+            <p className="text-sm text-muted-foreground mt-1">
+              {currentMode.description}
+            </p>
+          </div>
+          <div className="flex items-center gap-4">
+            {/* Countdown Timer - ONLY for Mock Interview mode */}
+            {isMockInterview && (
+              <div className={`text-sm font-mono font-semibold px-3 py-1 rounded-md border ${getTimerColor()}`}>
+                <span className="text-muted-foreground">Time left:</span> {formatTime(remainingTime)}
+              </div>
+            )}
+            {/* Progress */}
+            <span className="text-sm text-muted-foreground">
+              {Math.round((currentQuestion + 1) / quizData.length * 100)}%
+            </span>
+          </div>
         </div>
       </CardHeader>
 
@@ -176,30 +279,44 @@ export default function Quiz() {
           <div className="p-4 bg-secondary/50 border border-secondary rounded-lg space-y-2">
             <p className="font-semibold text-foreground">Explanation</p>
             <p className="text-sm text-muted-foreground">
-              {question.explanation}
+              {question.explanation || "This question tests your understanding of key concepts."}
             </p>
           </div>
         )}
       </CardContent>
 
-      {/* Actions */}
+      {/* Actions - Fixed Layout */}
       <CardFooter className="flex justify-between gap-3 pt-6 border-t">
-        {/* Show Explanation Button (only if not already shown) */}
-        {!showExplanation && (
+        {/* Left Section - Always rendered */}
+        <div className="flex gap-3">
+          {/* Previous Button - Always present, disabled when not allowed */}
           <Button
-            onClick={() => setShowExplanation(true)}
+            onClick={handlePrevious}
+            variant="outline"
+            disabled={!canGoBack}
+            className="px-6"
+            aria-label="Go to previous question"
+          >
+            ← Previous
+          </Button>
+          
+          {/* Show Explanation Button - Always present */}
+          <Button
+            onClick={toggleExplanation}
             variant="outline"
             disabled={!isAnswered}
+            aria-label={showExplanation ? "Hide explanation" : "Show explanation"}
           >
-            Show Explanation
+            {showExplanation ? "Hide Explanation" : "Show Explanation"}
           </Button>
-        )}
+        </div>
 
-        {/* Next/Finish Button */}
+        {/* Right Section - Next/Finish Button */}
         <Button
           onClick={handleNext}
-          disabled={!isAnswered || savingResult}
-          className="ml-auto"
+          disabled={currentMode.strictProgression && !isAnswered || savingResult}
+          className="px-6"
+          aria-label={isLastQuestion ? "Finish quiz" : "Go to next question"}
         >
           {savingResult ? (
             <BarLoader width={80} height={4} color="white" />
