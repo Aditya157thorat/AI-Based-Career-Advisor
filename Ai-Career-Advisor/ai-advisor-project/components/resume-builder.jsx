@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Plus, Trash2, Wand2, Download, Save, Loader2 } from "lucide-react";
+import { Plus, Trash2, Wand2, Download, Save, Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 
 export default function ResumeBuilder() {
@@ -20,6 +20,7 @@ export default function ResumeBuilder() {
       phone: "",
       linkedin: "",
       portfolio: "",
+      photo: "", // Base64 encoded photo
     },
     summary: "",
     experience: [],
@@ -46,6 +47,33 @@ export default function ResumeBuilder() {
       ...resumeData,
       contact: { ...resumeData.contact, [e.target.name]: e.target.value },
     });
+  };
+
+  const handlePhotoUpload = (e) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) { // 5MB limit
+        toast.error("Photo size should be less than 5MB");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setResumeData({
+          ...resumeData,
+          contact: { ...resumeData.contact, photo: reader.result },
+        });
+        toast.success("Photo uploaded successfully!");
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const removePhoto = () => {
+    setResumeData({
+      ...resumeData,
+      contact: { ...resumeData.contact, photo: "" },
+    });
+    toast.success("Photo removed");
   };
 
   const handleSummaryChange = (e) => {
@@ -132,6 +160,43 @@ export default function ResumeBuilder() {
                 <CardDescription>Your personal details</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
+                {/* Photo Upload Section */}
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Profile Photo</label>
+                  <div className="flex items-center gap-4">
+                    {resumeData.contact.photo ? (
+                      <div className="relative">
+                        <img
+                          src={resumeData.contact.photo}
+                          alt="Profile"
+                          className="w-24 h-24 rounded-full object-cover border-2 border-gray-200"
+                        />
+                        <Button
+                          size="icon"
+                          variant="destructive"
+                          className="absolute -top-2 -right-2 h-6 w-6 rounded-full"
+                          onClick={removePhoto}
+                        >
+                          <X className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center border-2 border-dashed border-gray-300">
+                        <Upload className="h-8 w-8 text-muted-foreground" />
+                      </div>
+                    )}
+                    <div className="flex-1">
+                      <Input
+                        type="file"
+                        accept="image/*"
+                        onChange={handlePhotoUpload}
+                        className="cursor-pointer"
+                      />
+                      <p className="text-xs text-muted-foreground mt-1">Upload a professional photo (max 5MB)</p>
+                    </div>
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <label className="text-sm font-medium">Full Name</label>
@@ -367,13 +432,24 @@ export default function ResumeBuilder() {
       <div className="flex-1 bg-muted/30 p-8 rounded-lg border overflow-y-auto max-h-[calc(100vh-100px)]">
         <div id="resume-preview" className="bg-white text-black p-8 shadow-lg min-h-[29.7cm] w-full max-w-[21cm] mx-auto space-y-6">
           {/* Header */}
-          <div className="text-center border-b pb-4">
-            <h1 className="text-3xl font-bold uppercase tracking-wider">{resumeData.contact.fullName || "Your Name"}</h1>
-            <div className="flex flex-wrap justify-center gap-4 text-sm mt-2 text-gray-600">
-              {resumeData.contact.email && <span>{resumeData.contact.email}</span>}
-              {resumeData.contact.phone && <span>• {resumeData.contact.phone}</span>}
-              {resumeData.contact.linkedin && <span>• {resumeData.contact.linkedin}</span>}
-              {resumeData.contact.portfolio && <span>• {resumeData.contact.portfolio}</span>}
+          <div className="border-b pb-4">
+            <div className="flex items-center gap-6">
+              {resumeData.contact.photo && (
+                <img
+                  src={resumeData.contact.photo}
+                  alt="Profile"
+                  className="w-24 h-24 rounded-full object-cover border-2 border-gray-300"
+                />
+              )}
+              <div className={resumeData.contact.photo ? "flex-1" : "flex-1 text-center"}>
+                <h1 className="text-3xl font-bold uppercase tracking-wider">{resumeData.contact.fullName || "Your Name"}</h1>
+                <div className={`flex flex-wrap ${resumeData.contact.photo ? '' : 'justify-center'} gap-4 text-sm mt-2 text-gray-600`}>
+                  {resumeData.contact.email && <span>{resumeData.contact.email}</span>}
+                  {resumeData.contact.phone && <span>• {resumeData.contact.phone}</span>}
+                  {resumeData.contact.linkedin && <span>• {resumeData.contact.linkedin}</span>}
+                  {resumeData.contact.portfolio && <span>• {resumeData.contact.portfolio}</span>}
+                </div>
+              </div>
             </div>
           </div>
 

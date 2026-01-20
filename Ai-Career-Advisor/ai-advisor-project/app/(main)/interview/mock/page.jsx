@@ -13,7 +13,7 @@ const MockInterviewPage = () => {
   const searchParams = useSearchParams();
   const testId = searchParams.get("testId");
   const { getToken } = useAuth();
-  
+
   const [showQuiz, setShowQuiz] = useState(false);
   const [selectedMode, setSelectedMode] = useState("mock-interview");
   const [testData, setTestData] = useState(null);
@@ -55,7 +55,7 @@ const MockInterviewPage = () => {
 
         const data = await response.json();
         console.log("Test session started:", data);
-        
+
         setTestData({
           title: data.title,
           time_limit: data.time_limit,
@@ -63,7 +63,7 @@ const MockInterviewPage = () => {
           questions: data.questions
         });
         setAttemptId(data.attempt_id);
-        
+
         // Auto-start quiz when data is loaded
         setShowQuiz(true);
       } catch (err) {
@@ -153,9 +153,9 @@ const MockInterviewPage = () => {
         </div>
 
         {/* Quiz Component with real data */}
-        <Quiz 
-          questions={testData.questions} 
-          mode={selectedMode} 
+        <Quiz
+          questions={testData.questions}
+          mode={selectedMode}
           attemptId={attemptId}
           testId={testId}
           timeLimit={testData.time_limit}
@@ -195,13 +195,12 @@ const MockInterviewPage = () => {
             {practiceModes.map((mode) => {
               const Icon = mode.icon;
               const isSelected = selectedMode === mode.id;
-              
+
               return (
-                <Card 
+                <Card
                   key={mode.id}
-                  className={`cursor-pointer transition-all hover:border-primary/50 ${
-                    isSelected ? 'border-primary bg-primary/5' : 'border-border'
-                  }`}
+                  className={`cursor-pointer transition-all hover:border-primary/50 ${isSelected ? 'border-primary bg-primary/5' : 'border-border'
+                    }`}
                   onClick={() => setSelectedMode(mode.id)}
                 >
                   <CardHeader className="text-center pb-4">
@@ -266,8 +265,8 @@ const MockInterviewPage = () => {
 
           {/* Start Button */}
           <div className="flex justify-center pt-4">
-            <Button 
-              size="lg" 
+            <Button
+              size="lg"
               onClick={() => setShowQuiz(true)}
               className="px-8 py-6 text-base font-semibold gap-2"
             >
