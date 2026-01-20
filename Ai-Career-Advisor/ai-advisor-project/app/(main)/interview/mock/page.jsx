@@ -1,63 +1,149 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { PlayCircle, AlertCircle, Clock, ArrowRight, Users, Zap, Briefcase } from "lucide-react";
-import Quiz from "../_component/quiz";
-import { mockInterviewQuestions, interviewMetadata } from "@/data/mock-interview-questions";
+import { PlayCircle, AlertCircle, Clock, ArrowRight, Users, Zap, Briefcase, Loader2 } from "lucide-react";
+import { useAuth } from "@clerk/nextjs";
+import Quiz from "../_component/quiz-enhanced";
 
 const MockInterviewPage = () => {
+  const searchParams = useSearchParams();
+  const testId = searchParams.get("testId");
+  const { getToken } = useAuth();
+  
   const [showQuiz, setShowQuiz] = useState(false);
   const [selectedMode, setSelectedMode] = useState("mock-interview");
+  const [testData, setTestData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [attemptId, setAttemptId] = useState(null);
 
-  // Mode configurations for the intro screen
+  // Fetch test data when testId is provided
+  useEffect(() => {
+    if (!testId) {
+      setLoading(false);
+      return;
+    }
+
+    const fetchTestData = async () => {
+      try {
+        const token = await getToken();
+        if (!token) {
+          throw new Error("No authentication token available");
+        }
+
+        console.log("Starting test session for testId:", testId);
+        const response = await fetch(`http://localhost:5000/api/tests/${testId}/start`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${token}`
+          }
+        });
+
+        console.log("Response status:", response.status);
+        console.log("Response headers:", response.headers);
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error("Error response:", errorText);
+          throw new Error(`Failed to start test session: ${response.status} ${errorText}`);
+        }
+
+        const data = await response.json();
+        console.log("Test session started:", data);
+        
+        setTestData({
+          title: data.title,
+          time_limit: data.time_limit,
+          total_questions: data.total_questions,
+          questions: data.questions
+        });
+        setAttemptId(data.attempt_id);
+        
+        // Auto-start quiz when data is loaded
+        setShowQuiz(true);
+      } catch (err) {
+        console.error("Error starting test:", err);
+        setError("Failed to start test session");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTestData();
+  }, [testId, getToken]);
+
+  // Mode configurations (simplified for real tests)
   const practiceModes = [
     {
       id: "mock-interview",
       title: "Mock Interview",
       description: "Full-length simulated interview with linear progression",
       icon: Briefcase,
-      questions: mockInterviewQuestions.length,
-      duration: "10-15 min",
+      questions: testData?.total_questions || 0,
+      duration: `${testData?.time_limit || 30} min`,
       difficulty: "Intermediate",
-      features: ["Linear flow", "No going back", "Interview experience"]
+      features: ["Timed session", "Detailed feedback", "Interview simulation"]
     },
     {
       id: "quick-practice",
       title: "Quick Practice",
       description: "Rapid-fire practice with free navigation",
       icon: Zap,
-      questions: mockInterviewQuestions.length,
-      duration: "5-10 min",
+      questions: testData?.total_questions || 0,
+      duration: `${Math.ceil((testData?.time_limit || 30) * 0.6)} min`,
       difficulty: "All Levels",
       features: ["Free navigation", "Change answers", "Instant feedback"]
-    },
-    {
-      id: "role-practice",
-      title: "Role-Specific Practice",
-      description: "Practice questions tailored to Frontend Development",
-      icon: Users,
-      questions: mockInterviewQuestions.length,
-      duration: "8-12 min",
-      difficulty: "Intermediate",
-      features: ["Role-focused", "Free navigation", "Targeted questions"]
     }
   ];
 
   const selectedModeConfig = practiceModes.find(mode => mode.id === selectedMode);
 
-  if (showQuiz) {
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-96">
+        <div className="text-center">
+          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
+          <p className="text-muted-foreground">Loading test session...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="text-center">
+        <h1 className="text-5xl font-bold mb-4">Test Error</h1>
+        <p className="text-xl text-muted-foreground mb-8">{error}</p>
+        <Button onClick={() => window.location.href = "/interview"}>Back to Tests</Button>
+      </div>
+    );
+  }
+
+  if (!testId) {
+    return (
+      <div className="text-center">
+        <h1 className="text-5xl font-bold mb-4">No Test Selected</h1>
+        <p className="text-xl text-muted-foreground mb-8">Please select a test from the interview page.</p>
+        <Button onClick={() => window.location.href = "/interview"}>Browse Tests</Button>
+      </div>
+    );
+  }
+
+  if (showQuiz && testData) {
     return (
       <div className="space-y-8">
         {/* Interview Header */}
         <div>
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h1 className="text-5xl md:text-6xl font-bold mb-2">{interviewMetadata.role}</h1>
+              <h1 className="text-5xl md:text-6xl font-bold mb-2">{testData.title}</h1>
               <p className="text-lg text-muted-foreground">
-                {interviewMetadata.difficulty} Level • {selectedModeConfig.duration}
+                {selectedModeConfig.difficulty} Level • {selectedModeConfig.duration}
               </p>
             </div>
             <Badge variant="outline" className="h-fit">
@@ -66,8 +152,14 @@ const MockInterviewPage = () => {
           </div>
         </div>
 
-        {/* Quiz Component with mode configuration */}
-        <Quiz questions={mockInterviewQuestions} mode={selectedMode} />
+        {/* Quiz Component with real data */}
+        <Quiz 
+          questions={testData.questions} 
+          mode={selectedMode} 
+          attemptId={attemptId}
+          testId={testId}
+          timeLimit={testData.time_limit}
+        />
       </div>
     );
   }
@@ -78,9 +170,9 @@ const MockInterviewPage = () => {
       <div>
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h1 className="text-5xl md:text-6xl font-bold mb-2">{interviewMetadata.role}</h1>
+            <h1 className="text-5xl md:text-6xl font-bold mb-2">{testData?.title || "Mock Test"}</h1>
             <p className="text-lg text-muted-foreground">
-              {interviewMetadata.difficulty} Level • Choose your practice mode
+              {selectedModeConfig.difficulty} Level • Choose your practice mode
             </p>
           </div>
         </div>
@@ -99,7 +191,7 @@ const MockInterviewPage = () => {
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Practice Mode Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {practiceModes.map((mode) => {
               const Icon = mode.icon;
               const isSelected = selectedMode === mode.id;
@@ -167,14 +259,6 @@ const MockInterviewPage = () => {
                   <li>• Practice at your own pace</li>
                   <li>• Immediate explanations available</li>
                   <li>• Focus on learning and improvement</li>
-                </>
-              )}
-              {selectedModeConfig.id === "role-practice" && (
-                <>
-                  <li>• Frontend Development focused questions</li>
-                  <li>• Free navigation to review and change answers</li>
-                  <li>• Targeted skill development</li>
-                  <li>• Role-specific performance insights</li>
                 </>
               )}
             </ul>

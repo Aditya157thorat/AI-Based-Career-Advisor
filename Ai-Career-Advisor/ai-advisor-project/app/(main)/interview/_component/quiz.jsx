@@ -51,7 +51,6 @@ export default function Quiz({ questions: propQuestions, mode = "mock-interview"
   };
 
   const currentMode = modeConfig[mode] || modeConfig["mock-interview"];
-  const isMockInterview = mode === "mock-interview";
 
   // ==================== EFFECTS ====================
   // Initialize answers array when quiz data is available
@@ -65,7 +64,7 @@ export default function Quiz({ questions: propQuestions, mode = "mock-interview"
   useEffect(() => {
     let interval = null;
     
-    if (isMockInterview && remainingTime > 0 && !resultData) {
+    if (mode === "mock-interview" && remainingTime > 0 && !resultData) {
       interval = setInterval(() => {
         setRemainingTime((prev) => {
           if (prev <= 1) {
@@ -81,14 +80,14 @@ export default function Quiz({ questions: propQuestions, mode = "mock-interview"
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isMockInterview, remainingTime, resultData]);
+  }, [mode, remainingTime, resultData]);
 
   // Start timer when quiz begins in Mock Interview mode
   useEffect(() => {
-    if (quizData.length > 0 && isMockInterview && !resultData) {
+    if (quizData.length > 0 && mode === "mock-interview" && !resultData) {
       setRemainingTime(900); // Reset to 15 minutes
     }
-  }, [quizData, isMockInterview, resultData]);
+  }, [quizData, mode, resultData]);
 
   // ==================== HANDLERS ====================
   const handleAnswer = (answer) => {
@@ -221,7 +220,17 @@ export default function Quiz({ questions: propQuestions, mode = "mock-interview"
   const canGoBack = currentMode.allowBackward && !isFirstQuestion;
 
   return (
-    <Card className="mx-2">
+    <div className="relative">
+      {/* Timer - ONLY for Mock Interview mode */}
+      {mode === "mock-interview" && (
+        <div className="flex justify-end mb-4">
+          <div className="bg-black text-red-400 px-4 py-2 rounded-md border border-red-600 shadow-lg">
+            <span className="font-mono font-semibold">⏱ Time left: {formatTime(remainingTime)}</span>
+          </div>
+        </div>
+      )}
+      
+      <Card className="mx-2">
       {/* Question Header with Mode and Timer */}
       <CardHeader className="pb-4">
         <div className="flex items-center justify-between">
@@ -237,12 +246,6 @@ export default function Quiz({ questions: propQuestions, mode = "mock-interview"
             </p>
           </div>
           <div className="flex items-center gap-4">
-            {/* Countdown Timer - ONLY for Mock Interview mode */}
-            {isMockInterview && (
-              <div className={`text-sm font-mono font-semibold px-3 py-1 rounded-md border ${getTimerColor()}`}>
-                <span className="text-muted-foreground">Time left:</span> {formatTime(remainingTime)}
-              </div>
-            )}
             {/* Progress */}
             <span className="text-sm text-muted-foreground">
               {Math.round((currentQuestion + 1) / quizData.length * 100)}%
@@ -328,5 +331,6 @@ export default function Quiz({ questions: propQuestions, mode = "mock-interview"
         </Button>
       </CardFooter>
     </Card>
+    </div>
   );
 }

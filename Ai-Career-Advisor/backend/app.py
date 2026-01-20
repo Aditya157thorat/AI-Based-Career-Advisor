@@ -16,6 +16,7 @@ CORS(app) # Enable CORS for all routes
 # Database Configuration
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///site.db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['GOOGLE_API_KEY'] = os.getenv('GOOGLE_API_KEY')
 
 # Initialize Extensions
 db.init_app(app)
@@ -23,15 +24,30 @@ db.init_app(app)
 # Create database tables within application context
 with app.app_context():
     db.create_all()
+    
+    # Seed mock test data
+    from seed_data import seed_mock_tests
+    seed_mock_tests()
 
 @app.route('/api/health', methods=['GET'])
 def health_check():
     return jsonify({'status': 'healthy', 'message': 'Backend is running!'})
 
+# Import routes after app initialization
+from test_session_routes_clean import register_routes as register_test_routes
+from quick_test_routes import register_routes as register_quick_routes
+
+# Register routes with the app
+register_test_routes(app)
+register_quick_routes(app)
+
 # Protected Route Example: Profile
 @app.route('/api/profile', methods=['GET'])
 @require_auth
 def get_profile():
+    """
+    Get user profile information.
+    """
     # Access the authenticated user_id from g.user_id
     user_id = g.user_id
     
@@ -40,9 +56,8 @@ def get_profile():
     if not user:
         # Create user stub
         # We might not have email/name here unless we fetch from Clerk API or rely on token claims
-        token_data = g.user_token_data
         # Note: Clerk tokens might not have email unless configured. 
-        # For now, we safely create the ID.
+        # For now, we safely create ID.
         user = User(id=user_id, email=f"{user_id}@placeholder.com") # Placeholder or extract from safe claims
         db.session.add(user)
         db.session.commit()
@@ -89,14 +104,42 @@ def update_profile():
 # Mock Test Routes
 @app.route('/api/tests', methods=['GET'])
 def get_tests():
-    tests = MockTest.query.all()
-    return jsonify([{
-        'id': t.id, 
-        'title': t.title, 
-        'category': t.category,
-        'questions': t.total_questions,
-        'time': t.time_limit
-    } for t in tests])
+    """
+    Get list of available mock tests (metadata only).
+    Returns test information without question data to keep questions private.
+    """
+    try:
+        tests = MockTest.query.all()
+        
+        # Handle empty database gracefully
+        if not tests:
+            return jsonify({
+                'tests': [],
+                'message': 'No mock tests available'
+            }), 200
+        
+        # Return only metadata, exclude question data
+        test_list = [{
+            'id': t.id,
+            'title': t.title,
+            'category': t.category,
+            'time': t.time_limit,
+            'total_questions': t.total_questions,
+            'total_marks': t.total_marks
+        } for t in tests]
+        
+        return jsonify({
+            'tests': test_list,
+            'count': len(test_list)
+        }), 200
+        
+    except Exception as e:
+        # Log error for debugging
+        app.logger.error(f"Error fetching tests: {str(e)}")
+        return jsonify({
+            'error': 'Failed to fetch tests',
+            'message': 'Internal server error'
+        }), 500
 
 @app.route('/api/tests/submit', methods=['POST'])
 @require_auth

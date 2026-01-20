@@ -1,22 +1,37 @@
 "use client";
 
-import { Trophy, CheckCircle2, XCircle, Lightbulb } from "lucide-react";
+import { Trophy, CheckCircle2, XCircle, Lightbulb, Clock, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 
-export default function QuizResult({
-  result,
-  hideStartNew = false,
-  onStartNew,
-}) {
-  if (!result) return null;
+export default function QuizResult({ result }) {
+  if (!result) {
+    return (
+      <div className="text-center py-8">
+        <p className="text-muted-foreground">No result data available.</p>
+      </div>
+    );
+  }
 
-  // Calculate stats
-  const correctCount = result.questions.filter((q) => q.isCorrect).length;
-  const totalCount = result.questions.length;
-  const accuracy = ((correctCount / totalCount) * 100).toFixed(1);
+  const formatTime = (seconds) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins}m ${secs}s`;
+  };
+
+  const getScoreColor = (percentage) => {
+    if (percentage >= 80) return "text-green-600";
+    if (percentage >= 60) return "text-yellow-600";
+    return "text-red-600";
+  };
+
+  const getScoreLabel = (percentage) => {
+    if (percentage >= 80) return "Excellent";
+    if (percentage >= 60) return "Good";
+    return "Needs Improvement";
+  };
 
   return (
     <div className="mx-auto space-y-6">
@@ -25,128 +40,172 @@ export default function QuizResult({
         <div className="p-3 bg-yellow-500/10 rounded-lg">
           <Trophy className="h-7 w-7 text-yellow-500" />
         </div>
-        <h1 className="text-4xl font-bold">Quiz Complete!</h1>
+        <h1 className="text-4xl font-bold">Test Complete!</h1>
       </div>
 
-      {/* Score Card - Prominent Display */}
-      <Card className="bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20">
-        <CardContent className="pt-8 space-y-6">
-          {/* Large Score Display */}
-          <div className="text-center">
-            <div className="text-6xl font-bold tracking-tight mb-2">
-              {result.quizScore.toFixed(1)}%
-            </div>
-            <p className="text-lg text-muted-foreground mb-6">Your Score</p>
-            <Progress value={result.quizScore} className="h-3 mb-6" />
-
-            {/* Score Details */}
-            <div className="grid grid-cols-2 gap-4 mt-8">
-              <div className="p-4 bg-green-500/10 rounded-lg border border-green-500/20">
-                <div className="text-2xl font-bold text-green-600 mb-1">
-                  {correctCount}
-                </div>
-                <p className="text-sm text-muted-foreground">Correct</p>
+      {/* Score Overview */}
+      <Card>
+        <CardContent className="pt-6">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            {/* Main Score */}
+            <div className="text-center">
+              <div className={`text-4xl font-bold ${getScoreColor(result.percentage)}`}>
+                {result.score}/{result.max_score}
               </div>
-              <div className="p-4 bg-red-500/10 rounded-lg border border-red-500/20">
-                <div className="text-2xl font-bold text-red-600 mb-1">
-                  {totalCount - correctCount}
-                </div>
-                <p className="text-sm text-muted-foreground">Incorrect</p>
+              <p className="text-sm text-muted-foreground mt-1">Score</p>
+              <Badge variant="outline" className="mt-2">
+                {getScoreLabel(result.percentage)}
+              </Badge>
+            </div>
+
+            {/* Percentage */}
+            <div className="text-center">
+              <div className={`text-4xl font-bold ${getScoreColor(result.percentage)}`}>
+                {result.percentage.toFixed(1)}%
+              </div>
+              <p className="text-sm text-muted-foreground mt-1">Accuracy</p>
+              <Progress value={result.percentage} className="mt-2" />
+            </div>
+
+            {/* Correct Answers */}
+            <div className="text-center">
+              <div className="text-4xl font-bold text-green-600">
+                {result.correct_answers}
+              </div>
+              <p className="text-sm text-muted-foreground mt-1">Correct</p>
+              <div className="flex items-center justify-center gap-1 mt-2">
+                <CheckCircle2 className="h-4 w-4 text-green-500" />
+                <span className="text-xs text-muted-foreground">
+                  {result.correct_answers}/{result.total_questions}
+                </span>
+              </div>
+            </div>
+
+            {/* Time Taken */}
+            <div className="text-center">
+              <div className="text-4xl font-bold text-blue-600">
+                {formatTime(result.time_taken)}
+              </div>
+              <p className="text-sm text-muted-foreground mt-1">Time Taken</p>
+              <div className="flex items-center justify-center gap-1 mt-2">
+                <Clock className="h-4 w-4 text-blue-500" />
+                <span className="text-xs text-muted-foreground">
+                  {result.time_taken && result.total_questions && result.total_questions > 0
+                    ? `Avg: ${Math.round(result.time_taken / result.total_questions)}s/question`
+                    : 'Avg: --s/question'}
+                </span>
               </div>
             </div>
           </div>
-
-          {/* Performance Feedback */}
-          {result.improvementTip && (
-            <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-4 space-y-2">
-              <div className="flex items-start gap-3">
-                <Lightbulb className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold text-foreground mb-1">Improvement Tip</p>
-                  <p className="text-sm text-muted-foreground">
-                    {result.improvementTip}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
         </CardContent>
       </Card>
 
-      {/* Questions Review */}
-      {result.questions && result.questions.length > 0 && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-bold">Question Review</h2>
-            <Badge variant="outline">{correctCount}/{totalCount} Correct</Badge>
-          </div>
-
-          <div className="space-y-3">
-            {result.questions.map((q, index) => (
-              <Card
-                key={index}
-                className={`border-l-4 transition-colors ${
-                  q.isCorrect
-                    ? "border-l-green-500 bg-green-500/5 hover:bg-green-500/10"
-                    : "border-l-red-500 bg-red-500/5 hover:bg-red-500/10"
-                }`}
-              >
-                <CardContent className="pt-6 space-y-3">
-                  {/* Question with Status Icon */}
-                  <div className="flex items-start gap-3">
-                    {q.isCorrect ? (
-                      <CheckCircle2 className="h-6 w-6 text-green-600 flex-shrink-0 mt-0.5" />
-                    ) : (
-                      <XCircle className="h-6 w-6 text-red-600 flex-shrink-0 mt-0.5" />
-                    )}
-                    <p className="font-medium text-base">{q.question}</p>
-                  </div>
-
-                  {/* Answer Details */}
-                  <div className="ml-9 space-y-2 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">Your answer:</span>
-                      <span
-                        className={`font-medium ${
-                          q.isCorrect
-                            ? "text-green-600"
-                            : "text-red-600"
-                        }`}
-                      >
-                        {q.userAnswer}
-                      </span>
-                    </div>
-
-                    {!q.isCorrect && (
-                      <div className="flex items-center justify-between pt-2 border-t border-muted">
-                        <span className="text-muted-foreground">Correct answer:</span>
-                        <span className="font-medium text-green-600">{q.answer}</span>
+      {/* Question-wise Feedback */}
+      {result.question_feedback && result.question_feedback.length > 0 && (
+        <Card>
+          <CardContent className="pt-6">
+            <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+              <Target className="h-5 w-5" />
+              Question Feedback
+            </h3>
+            <div className="space-y-4">
+              {result.question_feedback.map((feedback, index) => (
+                <div key={index} className="border rounded-lg p-4">
+                  <div className="flex items-start justify-between mb-2">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="text-sm font-medium">Question {index + 1}</span>
+                        <Badge variant={feedback.score >= 6 ? "default" : feedback.score > 0 ? "secondary" : "destructive"}>
+                          {feedback.score}/10 points
+                        </Badge>
                       </div>
-                    )}
+                      <p className="text-sm text-muted-foreground mb-2">
+                        {feedback.question}
+                      </p>
+                    </div>
+                    <div className="ml-4">
+                      {feedback.score >= 6 ? (
+                        <CheckCircle2 className="h-5 w-5 text-green-500" />
+                      ) : feedback.score > 0 ? (
+                        <Lightbulb className="h-5 w-5 text-yellow-500" />
+                      ) : (
+                        <XCircle className="h-5 w-5 text-red-500" />
+                      )}
+                    </div>
                   </div>
-
-                  {/* Explanation */}
-                  <div className="ml-9 mt-3 p-3 bg-secondary/50 rounded-lg border border-secondary">
-                    <p className="font-semibold text-sm mb-1">Why?</p>
-                    <p className="text-sm text-muted-foreground leading-relaxed">
-                      {q.explanation}
+                  
+                  {/* User Answer */}
+                  <div className="mb-2">
+                    <p className="text-xs font-medium text-muted-foreground mb-1">Your Answer:</p>
+                    <p className="text-sm bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 p-2 rounded border border-gray-200 dark:border-gray-700 whitespace-pre-wrap">
+                      {(() => {
+                        if (!feedback.user_answer && feedback.user_answer !== 0) {
+                          return "No answer provided";
+                        }
+                        
+                        // For MCQ questions, user_answer is an index (0, 1, 2, 3)
+                        // Convert it to the actual option text
+                        if (typeof feedback.user_answer === 'number' && feedback.options) {
+                          const optionIndex = feedback.user_answer;
+                          if (optionIndex >= 0 && optionIndex < feedback.options.length) {
+                            return `${String.fromCharCode(65 + optionIndex)}. ${feedback.options[optionIndex]}`;
+                          }
+                          return `Option ${optionIndex + 1}`;
+                        }
+                        
+                        // For text answers, trim the string
+                        if (typeof feedback.user_answer === 'string') {
+                          return feedback.user_answer.trim() || "No answer provided";
+                        }
+                        
+                        // Fallback
+                        return String(feedback.user_answer);
+                      })()}
                     </p>
                   </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
+
+                  {/* Feedback */}
+                  {feedback.feedback && (
+                    <div className="mb-2">
+                      <p className="text-xs font-medium text-muted-foreground mb-1 flex items-center gap-1">
+                        <Lightbulb className="h-3 w-3" />
+                        Feedback:
+                      </p>
+                      <p className="text-sm text-blue-600">{feedback.feedback}</p>
+                    </div>
+                  )}
+
+                  {/* Expected Keywords */}
+                  {feedback.expected_keywords && feedback.expected_keywords.length > 0 && (
+                    <div>
+                      <p className="text-xs font-medium text-muted-foreground mb-1">Expected Keywords:</p>
+                      <div className="flex flex-wrap gap-1">
+                        {feedback.expected_keywords.map((keyword, kidx) => (
+                          <Badge key={kidx} variant="outline" className="text-xs">
+                            {keyword}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
       )}
 
-      {/* Footer CTA */}
-      {!hideStartNew && (
-        <CardFooter className="flex gap-3 pt-4">
-          <Button onClick={onStartNew} className="w-full" size="lg">
-            Start New Quiz
+      {/* Action Buttons */}
+      <Card>
+        <CardFooter className="flex justify-between">
+          <Button variant="outline" onClick={() => window.location.href = "/interview"}>
+            Back to Tests
+          </Button>
+          <Button onClick={() => window.location.reload()}>
+            Try Another Test
           </Button>
         </CardFooter>
-      )}
+      </Card>
     </div>
   );
 }

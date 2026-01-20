@@ -16,6 +16,10 @@ import {
   TrendingUp,
   TrendingDown,
   Brain,
+  Trophy,
+  Target,
+  Clock,
+  Loader2,
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import {
@@ -28,14 +32,14 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 
-// BACKEND DATA WILL BE CONNECTED HERE LATER
-
 import { useAuth } from "@clerk/nextjs";
 import { useEffect, useState } from "react";
 
 const DashboardView = () => {
   const { getToken, userId } = useAuth();
   const [userProfile, setUserProfile] = useState(null);
+  const [dashboardStats, setDashboardStats] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const syncUser = async () => {
@@ -64,7 +68,38 @@ const DashboardView = () => {
     }
   }, [userId, getToken]);
 
-  // Dummy static data for UI/demo purposes
+  useEffect(() => {
+    const fetchDashboardStats = async () => {
+      try {
+        const token = await getToken();
+        if (!token) return;
+
+        const response = await fetch("http://localhost:5000/api/dashboard/stats", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          setDashboardStats(data);
+          console.log("Dashboard stats loaded:", data);
+        } else {
+          console.error("Failed to fetch dashboard stats");
+        }
+      } catch (error) {
+        console.error("Error fetching dashboard stats:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (userId) {
+      fetchDashboardStats();
+    }
+  }, [userId, getToken]);
+
+  // Dummy static data for UI/demo purposes (keeping existing market insights)
   const insights = {
     marketOutlook: "Positive",
     growthRate: 12.4,
@@ -129,10 +164,86 @@ const DashboardView = () => {
     addSuffix: true,
   });
 
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-96">
+        <div className="text-center">
+          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
+          <p className="text-muted-foreground">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <Badge variant="outline">Last updated: {lastUpdatedDate}</Badge>
+      </div>
+
+      {/* User Performance Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Tests Taken</CardTitle>
+            <Trophy className="h-4 w-4 text-blue-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {dashboardStats?.total_tests_taken || 0}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {dashboardStats?.total_tests_taken === 0 
+                ? "No tests completed yet" 
+                : "Total completed tests"}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Average Score</CardTitle>
+            <Target className="h-4 w-4 text-green-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {dashboardStats?.average_score?.toFixed(1) || 0}%
+            </div>
+            <Progress value={dashboardStats?.average_score || 0} className="mt-2" />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Highest Score</CardTitle>
+            <TrendingUp className="h-4 w-4 text-yellow-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {dashboardStats?.highest_score?.toFixed(1) || 0}%
+            </div>
+            <p className="text-xs text-muted-foreground">Best performance</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Recent Score</CardTitle>
+            <Clock className="h-4 w-4 text-purple-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {dashboardStats?.most_recent_score !== null 
+                ? `${dashboardStats.most_recent_score.toFixed(1)}%`
+                : "N/A"}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {dashboardStats?.most_recent_date
+                ? formatDistanceToNow(new Date(dashboardStats.most_recent_date), { addSuffix: true })
+                : "No recent tests"}
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Market Overview Cards */}
