@@ -30,7 +30,40 @@ import { Progress } from "@/components/ui/progress";
 
 // BACKEND DATA WILL BE CONNECTED HERE LATER
 
+import { useAuth } from "@clerk/nextjs";
+import { useEffect, useState } from "react";
+
 const DashboardView = () => {
+  const { getToken, userId } = useAuth();
+  const [userProfile, setUserProfile] = useState(null);
+
+  useEffect(() => {
+    const syncUser = async () => {
+      try {
+        const token = await getToken();
+        if (!token) return;
+
+        const response = await fetch("/api/profile", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          setUserProfile(data);
+          console.log("User synced with backend:", data);
+        }
+      } catch (error) {
+        console.error("Failed to sync user:", error);
+      }
+    };
+
+    if (userId) {
+      syncUser();
+    }
+  }, [userId, getToken]);
+
   // Dummy static data for UI/demo purposes
   const insights = {
     marketOutlook: "Positive",

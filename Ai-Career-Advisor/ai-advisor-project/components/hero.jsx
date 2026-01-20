@@ -41,7 +41,7 @@ const HeroSection = () => {
           className="mt-10 flex flex-col sm:flex-row justify-center items-center gap-4"
         >
           <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
-            <Link href="/dashboard">
+            <Link href="/sign-in">
               <Button size="lg">Get Started</Button>
             </Link>
           </motion.div>

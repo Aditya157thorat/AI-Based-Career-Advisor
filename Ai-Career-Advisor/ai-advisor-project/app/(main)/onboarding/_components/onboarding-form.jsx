@@ -22,11 +22,34 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAuth } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
 
 // BACKEND INTEGRATION WILL BE ADDED HERE LATER
 
 const OnboardingForm = ({ industries = [] }) => {
+  const { getToken, userId } = useAuth();
+  const router = useRouter();
   const [selectedIndustry, setSelectedIndustry] = useState(null);
+
+  // Sync user on mount
+  useEffect(() => {
+    const syncUser = async () => {
+      try {
+        const token = await getToken();
+        if (!token) return;
+
+        await fetch("/api/profile", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        console.log("User synced on onboarding");
+      } catch (error) {
+        console.error("Sync error:", error);
+      }
+    };
+    if (userId) syncUser();
+  }, [userId, getToken]);
 
   const [form, setForm] = useState({
     industry: "",
@@ -76,7 +99,7 @@ const OnboardingForm = ({ industries = [] }) => {
     return e;
   };
 
-  const onSubmit = (e) => {
+  const onSubmit = async (e) => {
     e.preventDefault();
     const validationErrors = validate();
     setErrors(validationErrors);
@@ -85,15 +108,43 @@ const OnboardingForm = ({ industries = [] }) => {
       return;
     }
 
-    // Dummy submit logic: replace with real API call later
+    // Real API call
     setSubmitting(true);
-    const payload = { ...form };
-    console.log("Onboarding form submitted (dummy):", payload);
-    // Simulate brief delay to show loading state
-    setTimeout(() => {
+
+    try {
+      const token = await getToken();
+      if (!token) throw new Error("No auth token");
+
+      // Format data for backend
+      // Backend expects: education (JSON), skills (JSON), goals (Text)
+      // We map: Bio -> goals, Skills -> skills, Industry/Exp -> goals prefix
+      const formattedSkills = form.skills.split(",").map(s => s.trim()).filter(Boolean);
+      const combinedGoals = `Industry: ${form.industry}, Sub: ${form.subIndustry}, Exp: ${form.experience} years. \n\n${form.bio}`;
+
+      const res = await fetch("/api/profile", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          skills: formattedSkills,
+          goals: combinedGoals,
+          education: {} // Placeholder
+        }),
+      });
+
+      if (!res.ok) throw new Error("Failed to save profile");
+
+      console.log("Profile saved successfully");
+      router.push("/dashboard");
+
+    } catch (error) {
+      console.error("Submit error:", error);
+      alert("Failed to save profile. Please try again.");
+    } finally {
       setSubmitting(false);
-      alert("Profile submitted (dummy). Backend integration will be added later.");
-    }, 800);
+    }
   };
 
   return (
