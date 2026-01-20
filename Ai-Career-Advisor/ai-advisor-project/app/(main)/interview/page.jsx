@@ -1,54 +1,85 @@
-// UI-ONLY PHASE: Interview practice landing page with dummy data
-// BACKEND & PERFORMANCE TRACKING WILL BE ADDED HERE LATER
-// (e.g., fetch user stats, past interviews, recommendations)
-
 "use client";
 
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, Trophy, Clock, BarChart3 } from "lucide-react";
+import { CheckCircle2, Trophy, Clock, BarChart3, Loader2, Zap } from "lucide-react";
+import { useAuth } from "@clerk/nextjs";
+import { useEffect, useState } from "react";
 
 export default function InterviewPage() {
-  // Dummy user stats for UI/demo purposes
-  const userStats = {
-    interviewsCompleted: 3,
-    averageScore: 78,
-    totalPracticeHours: 5.5,
+  const { getToken } = useAuth();
+  const [userStats, setUserStats] = useState({
+    interviewsCompleted: 0,
+    averageScore: 0,
+    totalPracticeHours: 0,
     nextGoal: 85,
-  };
+  });
+  const [tests, setTests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  // Dummy practice modes
-  const practiceModes = [
-    {
-      id: 1,
-      title: "Mock Interview",
-      description: "Full-length simulated interview with AI-powered feedback",
-      questions: 5,
-      duration: "20-30 min",
-      difficulty: "Intermediate",
-      link: "/interview/mock",
-    },
-    {
-      id: 2,
-      title: "Quick Practice",
-      description: "Rapid-fire single questions to build confidence",
-      questions: 3,
-      duration: "5-10 min",
-      difficulty: "All Levels",
-      link: "/interview/mock",
-    },
-    {
-      id: 3,
-      title: "Role-Specific",
-      description: "Practice interviews tailored to specific job roles",
-      questions: 5,
-      duration: "15-25 min",
-      difficulty: "Varies",
-      link: "/interview/mock",
-    },
-  ];
+  // Fetch available tests from backend
+  useEffect(() => {
+    const fetchTests = async () => {
+      try {
+        const response = await fetch("http://localhost:5000/api/tests");
+        if (!response.ok) throw new Error("Failed to fetch tests");
+        
+        const data = await response.json();
+        setTests(data.tests || []);
+      } catch (err) {
+        console.error("Error fetching tests:", err);
+        setError("Failed to load tests");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchTests();
+  }, []);
+
+  // Fetch user stats (placeholder for now)
+  useEffect(() => {
+    const fetchUserStats = async () => {
+      try {
+        const token = await getToken();
+        if (!token) return;
+
+        // TODO: Implement user stats endpoint
+        // For now, use placeholder data
+        setUserStats({
+          interviewsCompleted: 0,
+          averageScore: 0,
+          totalPracticeHours: 0,
+          nextGoal: 85,
+        });
+      } catch (err) {
+        console.error("Error fetching user stats:", err);
+      }
+    };
+
+    fetchUserStats();
+  }, [getToken]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-96">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="text-center">
+        <h1 className="text-6xl font-bold gradient-title mb-4">Interview Practice</h1>
+        <p className="text-xl text-muted-foreground mb-8">{error}</p>
+        <Button onClick={() => window.location.reload()}>Retry</Button>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -107,51 +138,72 @@ export default function InterviewPage() {
         </Card>
       </div>
 
-      {/* Primary CTA */}
-      <div className="bg-primary/5 border border-primary/20 rounded-lg p-8 mb-12">
-        <h2 className="text-2xl font-bold mb-3">Ready to Practice?</h2>
-        <p className="text-muted-foreground mb-6">
-          Start a full mock interview now and get detailed feedback on your responses.
-        </p>
-        <Link href="/interview/mock">
-          <Button size="lg" className="px-8 py-6 text-base font-semibold">
-            Start Mock Interview
-          </Button>
-        </Link>
-      </div>
-
-      {/* Practice Modes */}
+      {/* Available Tests */}
       <div className="mb-8">
-        <h2 className="text-3xl font-bold mb-6">Practice Modes</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {practiceModes.map((mode) => (
-            <Card key={mode.id} className="flex flex-col hover:border-primary/50 transition-colors">
-              <CardHeader>
-                <CardTitle>{mode.title}</CardTitle>
-                <CardDescription>{mode.description}</CardDescription>
-              </CardHeader>
-              <CardContent className="flex-1 flex flex-col justify-between">
-                <div className="space-y-3 mb-6">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline">{mode.questions} Questions</Badge>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm text-muted-foreground">{mode.duration}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant="secondary">{mode.difficulty}</Badge>
-                  </div>
-                </div>
-                <Link href={mode.link} className="w-full">
-                  <Button variant="outline" className="w-full">
-                    Start {mode.title}
+        <h2 className="text-3xl font-bold mb-6">Available Mock Tests</h2>
+        {tests.length === 0 ? (
+          <Card>
+            <CardContent className="text-center py-8">
+              <p className="text-muted-foreground">No mock tests available at the moment.</p>
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            {/* Primary CTA */}
+            <div className="bg-primary/5 border border-primary/20 rounded-lg p-8 mb-8">
+              <h2 className="text-2xl font-bold mb-3">Ready to Practice?</h2>
+              <p className="text-muted-foreground mb-6">
+                Choose from our available mock tests and start improving your interview skills today.
+              </p>
+              <div className="flex gap-4">
+                <Link href="/interview/select">
+                  <Button size="lg" className="px-8 py-6 text-base font-semibold">
+                    Start Practice
                   </Button>
                 </Link>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                <Link href="/interview/quick">
+                  <Button size="lg" variant="outline" className="px-8 py-6 text-base font-semibold">
+                    <Zap className="h-4 w-4 mr-2" />
+                    Quick Test
+                  </Button>
+                </Link>
+              </div>
+            </div>
+
+            {/* Test Cards - Informational Only */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {tests.map((test) => (
+                <Card key={test.id} className="flex flex-col">
+                  <CardHeader>
+                    <CardTitle>{test.title}</CardTitle>
+                    <CardDescription>{test.category} Test</CardDescription>
+                  </CardHeader>
+                  <CardContent className="flex-1">
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline">{test.total_questions} Questions</Badge>
+                        <Badge variant="secondary">{test.category}</Badge>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-muted-foreground" />
+                        <span className="text-sm text-muted-foreground">{test.time} minutes</span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">Max Score:</span>
+                        <span className="font-medium">{test.total_marks} points</span>
+                      </div>
+                      <div className="pt-2 border-t">
+                        <p className="text-sm text-muted-foreground">
+                          Click "Start Practice" above to view and select from available tests, or try a "Quick Test" for a rapid assessment.
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </>
+        )}
       </div>
 
       {/* Secondary CTA - Performance Review */}

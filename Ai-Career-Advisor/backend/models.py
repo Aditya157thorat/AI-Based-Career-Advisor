@@ -43,6 +43,7 @@ class MockTest(db.Model):
     total_questions = db.Column(db.Integer, default=0)
     total_marks = db.Column(db.Integer, default=0)
     time_limit = db.Column(db.Integer, default=0) # in minutes
+    questions = db.Column(db.JSON, nullable=True) # Store questions as JSON
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     attempts = db.relationship('MockTestAttempt', backref='mock_test', lazy=True)
@@ -50,7 +51,7 @@ class MockTest(db.Model):
 class MockTestAttempt(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.String(120), db.ForeignKey('user.id'), nullable=False)
-    mock_test_id = db.Column(db.Integer, db.ForeignKey('mock_test.id'), nullable=False)
+    mock_test_id = db.Column(db.Integer, db.ForeignKey('mock_test.id'), nullable=True)
     
     status = db.Column(db.String(20), default='incomplete') # completed, incomplete
     score = db.Column(db.Float, default=0.0)
