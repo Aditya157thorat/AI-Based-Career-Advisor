@@ -1,26 +1,32 @@
 'use client';
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import HeroSection from "@/components/hero";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
+import { useAuth } from "@clerk/nextjs";
 import Image from "next/image";
 
 import { features } from "@/data/features";
 import { testimonial } from "@/data/testimonial";
-import { faqs } from "@/data/faqs";
 import { howItWorks } from "@/data/howItWorks";
+import FAQSection from "@/components/faq-section";
+import SignInModal from "@/components/sign-in-modal";
 
 export default function LandingPage() {
+  const { isSignedIn } = useAuth();
+  const [signInModalOpen, setSignInModalOpen] = useState(false);
+
+  const handleExploreClick = () => {
+    if (!isSignedIn) {
+      setSignInModalOpen(true);
+    }
+  };
+
   return (
     <>
+      <SignInModal open={signInModalOpen} onOpenChange={setSignInModalOpen} />
       <div className="grid-background" />
 
       {/* Hero */}
@@ -98,20 +104,30 @@ export default function LandingPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 max-w-6xl mx-auto">
-            {howItWorks.map((item, index) => (
-              <div
-                key={index}
-                className="flex flex-col items-center text-center space-y-4"
-              >
-                <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
-                  {item.icon}
-                </div>
-                <h3 className="font-semibold text-lg">{item.title}</h3>
-                <p className="text-muted-foreground text-sm">
-                  {item.description}
-                </p>
-              </div>
-            ))}
+            {howItWorks.map((item, index) => {
+              const links = [
+                "/onboarding", // Build Your Career Profile
+                "/dashboard", // AI Understands Your Strengths
+                "/interview/select", // Explore Career Directions
+                "/dashboard", // Move Forward with Confidence
+              ];
+
+              return (
+                <Link key={index} href={links[index]}>
+                  <div
+                    className="flex flex-col items-center text-center space-y-4 p-6 rounded-lg border border-transparent hover:border-primary hover:bg-primary/5 transition-all duration-300 cursor-pointer h-full"
+                  >
+                    <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
+                      {item.icon}
+                    </div>
+                    <h3 className="font-semibold text-lg">{item.title}</h3>
+                    <p className="text-muted-foreground text-sm">
+                      {item.description}
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -169,16 +185,7 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div className="max-w-3xl mx-auto">
-            <Accordion type="single" collapsible>
-              {faqs.map((faq, index) => (
-                <AccordionItem key={index} value={`faq-${index}`}>
-                  <AccordionTrigger>{faq.question}</AccordionTrigger>
-                  <AccordionContent>{faq.answer}</AccordionContent>
-                </AccordionItem>
-              ))}
-            </Accordion>
-          </div>
+          <FAQSection />
         </div>
       </section>
 
@@ -199,19 +206,38 @@ export default function LandingPage() {
             insights tailored to your skills and goals.
           </p>
 
-          <Button
-            size="lg"
-            variant="outline"
-            className="
-    mt-4
-    border-white
-    text-white
-    hover:bg-white hover:text-primary
-    transition-colors
-  "
-          >
-            Explore Your Path →
-          </Button>
+          {isSignedIn ? (
+            <Link href="/career-explorer">
+              <Button
+                size="lg"
+                variant="outline"
+                className="
+        mt-4
+        border-white
+        text-white
+        hover:bg-white hover:text-primary
+        transition-colors
+      "
+              >
+                Explore Your Path →
+              </Button>
+            </Link>
+          ) : (
+            <Button
+              size="lg"
+              variant="outline"
+              className="
+        mt-4
+        border-white
+        text-white
+        hover:bg-white hover:text-primary
+        transition-colors
+      "
+              onClick={handleExploreClick}
+            >
+              Explore Your Path →
+            </Button>
+          )}
         </div>
       </section>
     </>

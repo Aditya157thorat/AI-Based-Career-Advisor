@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import {
   Card,
@@ -137,7 +138,7 @@ const OnboardingForm = ({ industries = [] }) => {
       if (!res.ok) throw new Error("Failed to save profile");
 
       console.log("Profile saved successfully");
-      router.push("/dashboard");
+      router.push("/");
 
     } catch (error) {
       console.error("Submit error:", error);
@@ -148,7 +149,7 @@ const OnboardingForm = ({ industries = [] }) => {
   };
 
   return (
-    <div className="flex items-center justify-center bg-background">
+    <div className="flex items-center justify-center bg-background min-h-screen">
       <Card className="w-full max-w-lg mt-10 mx-2">
         <CardHeader>
           <CardTitle className="gradient-title text-4xl">
