@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
+import { usePathname } from "next/navigation";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -19,9 +20,14 @@ import {
   FileText,
   GraduationCap,
   PenBox,
+  Home,
+  Lightbulb,
 } from "lucide-react";
 
 const Header = () => {
+  const pathname = usePathname();
+  const isHome = pathname === "/";
+
   return (
     <header className="fixed top-0 w-full border-b bg-background/80 backdrop-blur-md z-50 supports-[backdrop-filter]:bg-background/60">
       <nav className="container mx-auto px-4 h-16 flex items-center justify-between">
@@ -74,12 +80,18 @@ const Header = () => {
                     Interview Prep
                   </Link>
                 </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <Link href={"/career-match"} className="flex items-center gap-2">
+                    <Lightbulb className="h-4 w-4" />
+                    <span>Career Match</span>
+                  </Link>
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </SignedIn>
           <SignedOut>
             <SignInButton>
-              <Button varient="outline">Sign in</Button>
+              <Button varient="outline">Login</Button>
             </SignInButton>
           </SignedOut>
           <SignedIn>

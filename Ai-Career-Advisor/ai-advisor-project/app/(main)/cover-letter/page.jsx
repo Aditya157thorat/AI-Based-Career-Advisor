@@ -60,16 +60,17 @@ export default function CoverLetterPage() {
   };
 
   return (
-    <div className="container mx-auto py-10 px-4 max-w-4xl">
-      <div className="mb-8 space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight gradient-title">
-          Cover Letter Generator
-        </h1>
-        <p className="text-muted-foreground">
-          Generate a tailored cover letter for your job applications in seconds.
-        </p>
-      </div>
+  <div>
+    <div className="mb-12 space-y-3 text-center">
+      <h1 className="text-5xl md:text-6xl font-bold gradient-title text-center">
+        Cover Letter Generator
+      </h1>
+      <p className="text-lg text-muted-foreground text-center mx-auto">
+        Generate a tailored cover letter for your job applications in seconds using AI
+      </p>
+    </div>
 
+    <div className="container mx-auto px-4 max-w-4xl">
       <div className="grid gap-6 md:grid-cols-2">
         {/* Input Form */}
         <Card>
@@ -168,5 +169,6 @@ export default function CoverLetterPage() {
         </div>
       </div>
     </div>
-  );
+  </div>
+);
 }

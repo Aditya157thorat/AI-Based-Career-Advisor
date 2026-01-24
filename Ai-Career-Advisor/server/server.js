@@ -32,11 +32,11 @@ app.get('/', (req, res) => {
 
 // Import Routes
 const authRoutes = require('./routes/auth');
-// const profileRoutes = require('./routes/profile');
+const profileRoutes = require('./routes/profile');
 // const testRoutes = require('./routes/tests');
 
 app.use('/api/auth', authRoutes);
-// app.use('/api/profile', profileRoutes);
+app.use('/api/profile', profileRoutes);
 // app.use('/api/tests', testRoutes);
 
 const PORT = process.env.PORT || 5000;

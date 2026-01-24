@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import {
   Card,
@@ -130,14 +131,19 @@ const OnboardingForm = ({ industries = [] }) => {
         body: JSON.stringify({
           skills: formattedSkills,
           goals: combinedGoals,
-          education: {} // Placeholder
+          education: {}, // Placeholder
+          onboarded: true // Mark onboarding as complete
         }),
       });
 
       if (!res.ok) throw new Error("Failed to save profile");
 
-      console.log("Profile saved successfully");
-      router.push("/dashboard");
+      const result = await res.json();
+      console.log("✅ Profile saved successfully");
+      console.log("🎯 Server response onboarded value:", result.onboarded);
+      
+      // Redirect to home page - let useOnboarding hook refetch fresh state
+      router.push("/");
 
     } catch (error) {
       console.error("Submit error:", error);
@@ -148,7 +154,7 @@ const OnboardingForm = ({ industries = [] }) => {
   };
 
   return (
-    <div className="flex items-center justify-center bg-background">
+    <div className="flex items-center justify-center bg-background min-h-screen">
       <Card className="w-full max-w-lg mt-10 mx-2">
         <CardHeader>
           <CardTitle className="gradient-title text-4xl">
@@ -162,9 +168,9 @@ const OnboardingForm = ({ industries = [] }) => {
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-6">
             <div className="space-y-2">
-              <Label htmlFor="industry">Industry</Label>
+              <Label>Industry</Label>
               <Select onValueChange={handleIndustryChange}>
-                <SelectTrigger id="industry">
+                <SelectTrigger>
                   <SelectValue placeholder="Select an industry" />
                 </SelectTrigger>
                 <SelectContent>
@@ -185,11 +191,11 @@ const OnboardingForm = ({ industries = [] }) => {
 
             {form.industry && (
               <div className="space-y-2">
-                <Label htmlFor="subIndustry">Specialization</Label>
+                <Label>Specialization</Label>
                 <Select
                   onValueChange={(value) => handleChange("subIndustry", value)}
                 >
-                  <SelectTrigger id="subIndustry">
+                  <SelectTrigger>
                     <SelectValue placeholder="Select your specialization" />
                   </SelectTrigger>
                   <SelectContent>

@@ -84,9 +84,9 @@ export default function InterviewPage() {
   return (
     <div>
       {/* Page title and description */}
-      <div className="mb-12">
-        <h1 className="text-6xl font-bold gradient-title mb-4">Interview Practice</h1>
-        <p className="text-xl text-muted-foreground max-w-2xl">
+      <div className="mb-12 space-y-3 text-center">
+        <h1 className="text-5xl md:text-6xl font-bold gradient-title text-center">Interview Practice</h1>
+        <p className="text-lg text-muted-foreground text-center mx-auto">
           Prepare for your next opportunity with AI-powered mock interviews. Practice answering real questions, get instant feedback, and build confidence.
         </p>
       </div>

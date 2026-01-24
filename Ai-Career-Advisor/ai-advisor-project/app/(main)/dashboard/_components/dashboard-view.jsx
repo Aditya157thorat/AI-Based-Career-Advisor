@@ -72,7 +72,10 @@ const DashboardView = () => {
     const fetchDashboardStats = async () => {
       try {
         const token = await getToken();
-        if (!token) return;
+        if (!token) {
+          setLoading(false);
+          return;
+        }
 
         const response = await fetch("http://localhost:5000/api/dashboard/stats", {
           headers: {
@@ -85,10 +88,14 @@ const DashboardView = () => {
           setDashboardStats(data);
           console.log("Dashboard stats loaded:", data);
         } else {
-          console.error("Failed to fetch dashboard stats");
+          console.warn("Failed to fetch dashboard stats:", response.status);
+          // Set default stats if endpoint not available
+          setDashboardStats(null);
         }
       } catch (error) {
-        console.error("Error fetching dashboard stats:", error);
+        console.warn("Error fetching dashboard stats (using fallback):", error.message);
+        // Don't throw error, just use fallback/empty state
+        setDashboardStats(null);
       } finally {
         setLoading(false);
       }
