@@ -10,8 +10,11 @@ export default function DashboardPage() {
   return (
     <div>
       {/* Page-level title */}
-      <div className="mb-5">
-        <h1 className="text-6xl font-bold gradient-title">Industry Insights</h1>
+      <div className="mb-12 space-y-3 text-center">
+        <h1 className="text-5xl md:text-6xl font-bold gradient-title text-center">Industry Insights</h1>
+        <p className="text-lg text-muted-foreground text-center mx-auto">
+          Explore detailed analytics and insights about your career path
+        </p>
       </div>
 
       {/* Render the dashboard view component with dummy data */}

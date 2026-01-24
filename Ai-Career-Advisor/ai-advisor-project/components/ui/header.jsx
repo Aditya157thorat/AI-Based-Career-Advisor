@@ -21,6 +21,7 @@ import {
   GraduationCap,
   PenBox,
   Home,
+  Lightbulb,
 } from "lucide-react";
 
 const Header = () => {
@@ -41,15 +42,6 @@ const Header = () => {
         </Link>
 
         <div className="flex items-center space-x-2 md:space-x-4">
-          {!isHome && (
-            <Link href="/">
-              <Button variant="outline" size="sm">
-                <Home className="h-4 w-4" />
-                <span className="hidden md:block">Home</span>
-              </Button>
-            </Link>
-          )}
-
           <SignedIn>
             <Link href={"/dashboard"}>
               <Button variant="outline">
@@ -88,12 +80,18 @@ const Header = () => {
                     Interview Prep
                   </Link>
                 </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <Link href={"/career-match"} className="flex items-center gap-2">
+                    <Lightbulb className="h-4 w-4" />
+                    <span>Career Match</span>
+                  </Link>
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </SignedIn>
           <SignedOut>
             <SignInButton>
-              <Button varient="outline">Sign in</Button>
+              <Button varient="outline">Login</Button>
             </SignInButton>
           </SignedOut>
           <SignedIn>

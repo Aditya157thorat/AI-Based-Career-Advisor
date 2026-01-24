@@ -83,18 +83,23 @@ For each recommendation, provide:
 
   return (
     <div className="min-h-screen bg-background">
+      {/* Ambient background glow */}
+      <div className="pointer-events-none fixed inset-0 -z-10">
+        <div className="absolute left-1/2 top-0 h-[600px] w-[600px] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl" />
+      </div>
+
       {/* Header */}
-      <section className="w-full py-12 md:py-16 border-b">
+      <section className="w-full py-12 md:py-16 border-b border-white/10">
         <div className="container mx-auto px-4 md:px-6">
           <div className="max-w-3xl mx-auto text-center space-y-4">
             <div className="flex items-center justify-center gap-2 text-primary text-sm font-semibold">
               <Sparkles className="w-4 h-4" />
               AI CAREER MATCH
             </div>
-            <h1 className="text-4xl md:text-5xl font-bold tracking-tight">
+            <h1 className="text-5xl md:text-6xl font-bold gradient-title">
               Get AI-Powered Career Recommendations
             </h1>
-            <p className="text-xl text-muted-foreground">
+            <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
               Answer a few questions and let our AI suggest personalized career paths based on your profile.
             </p>
           </div>
