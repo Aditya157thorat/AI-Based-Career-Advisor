@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { useAuth } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
+import { getDomainLabel } from "@/utils/domainLabels";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +13,6 @@ import { Progress } from "@/components/ui/progress";
 import { Clock, ArrowLeft, Loader2, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import QuizResult from "../_component/quiz-result";
-import { useRouter } from "next/navigation";
 
 export default function QuickTestPage() {
   const { getToken } = useAuth();
@@ -66,16 +67,25 @@ export default function QuickTestPage() {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({
-            domain: userProfile.domain,
-            role: userProfile.role,
-            experience: userProfile.experience,
-            question_count: 8
-          }),
+          body: JSON.stringify({}), // Empty body - backend uses stored profile
         });
 
         if (generateResponse.ok) {
           const testData = await generateResponse.json();
+          
+          // Validate response structure
+          if (!testData || typeof testData !== 'object') {
+            throw new Error("Invalid response format: not an object");
+          }
+          
+          if (!testData.questions || !Array.isArray(testData.questions)) {
+            throw new Error("Invalid response format: missing or invalid questions array");
+          }
+          
+          if (testData.questions.length === 0) {
+            throw new Error("Invalid response format: empty questions array");
+          }
+          
           setTestData(testData);
           
           // Start the test session
@@ -94,20 +104,10 @@ export default function QuickTestPage() {
             setTimeRemaining(startData.remaining_time);
           } else {
             const errorText = await startResponse.text();
-            console.error("Start test failed:", {
-              status: startResponse.status,
-              statusText: startResponse.statusText,
-              body: errorText
-            });
             throw new Error(`Failed to start test session (${startResponse.status}): ${errorText}`);
           }
         } else {
           const errorText = await generateResponse.text();
-          console.error("Generate test failed:", {
-            status: generateResponse.status,
-            statusText: generateResponse.statusText,
-            body: errorText
-          });
           throw new Error(`Failed to generate quick test (${generateResponse.status}): ${errorText}`);
         }
       } catch (err) {
@@ -176,6 +176,7 @@ export default function QuickTestPage() {
     } catch (err) {
       console.error("Error submitting test:", err);
       setError(err.message);
+      setIsSubmitted(false); // Reset loading state on error
     }
   };
 
@@ -227,7 +228,7 @@ export default function QuickTestPage() {
           <div>
             <h1 className="text-5xl font-bold gradient-title mb-2">Quick Test Complete!</h1>
             <p className="text-xl text-muted-foreground">
-              {testData.domain} • {testData.role} • Quick Assessment
+              {getDomainLabel(testData.domain)} • {testData.role} • Quick Assessment
             </p>
           </div>
         </div>
@@ -267,7 +268,7 @@ export default function QuickTestPage() {
           <div>
             <h1 className="text-3xl font-bold">Quick Test</h1>
             <p className="text-muted-foreground">
-              {testData.domain} • {testData.role} • {testData.experience} years experience
+              {getDomainLabel(testData.domain)} • {testData.role} • {testData.experience} years experience
             </p>
           </div>
         </div>

@@ -26,12 +26,14 @@ import {
 import { useAuth } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { useProfile } from "@/contexts/ProfileContext";
 
 // BACKEND INTEGRATION WILL BE ADDED HERE LATER
 
 const OnboardingForm = ({ industries = [] }) => {
   const { getToken, userId } = useAuth();
   const router = useRouter();
+  const { refreshProfile } = useProfile();
   const [selectedIndustry, setSelectedIndustry] = useState(null);
 
   // Sync user on mount
@@ -118,9 +120,28 @@ const OnboardingForm = ({ industries = [] }) => {
 
       // Format data for backend
       // Backend expects: education (JSON), skills (JSON), goals (Text)
-      // We map: Bio -> goals, Skills -> skills, Industry/Exp -> goals prefix
+      // We map: Bio -> goals, Skills -> skills, Industry/Exp -> separate fields
       const formattedSkills = form.skills.split(",").map(s => s.trim()).filter(Boolean);
       const combinedGoals = `Industry: ${form.industry}, Sub: ${form.subIndustry}, Exp: ${form.experience} years. \n\n${form.bio}`;
+
+      const requestBody = {
+        skills: formattedSkills,
+        goals: combinedGoals,
+        education: {}, // Placeholder
+        industry: form.industry,        // Send industry separately for domain field
+        subIndustry: form.subIndustry,  // Send subIndustry separately for role field
+        experience: form.experience,     // Send experience separately
+        onboarded: true // Mark onboarding as complete
+      };
+
+      console.log("🔍 FULL FETCH REQUEST CONFIGURATION:");
+      console.log("URL:", "/api/profile");
+      console.log("Method:", "POST");
+      console.log("Headers:", {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token.substring(0, 20)}...`
+      });
+      console.log("Body:", requestBody);
 
       const res = await fetch("/api/profile", {
         method: "POST",
@@ -128,26 +149,60 @@ const OnboardingForm = ({ industries = [] }) => {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          skills: formattedSkills,
-          goals: combinedGoals,
-          education: {}, // Placeholder
-          onboarded: true // Mark onboarding as complete
-        }),
+        body: JSON.stringify(requestBody),
       });
 
-      if (!res.ok) throw new Error("Failed to save profile");
+      console.log("🔍 FULL BACKEND RESPONSE:");
+      console.log("Status:", res.status);
+      console.log("Status Text:", res.statusText);
+      console.log("Headers:", Object.fromEntries(res.headers.entries()));
 
-      const result = await res.json();
+      // Get response body as text first
+      const responseText = await res.text();
+      console.log("Raw Response Body:", responseText);
+
+      if (!res.ok) {
+        // ONLY throw AFTER logging real backend output
+        console.error("Backend request failed with status:", res.status);
+        console.error("Backend response:", responseText);
+        
+        // Try to parse error from backend
+        let errorMessage = `Backend error: ${res.status} ${res.statusText}`;
+        try {
+          const errorData = JSON.parse(responseText);
+          errorMessage = errorData.error || errorData.message || errorMessage;
+        } catch {
+          // If not JSON, use the raw text
+          if (responseText) {
+            errorMessage = `Server error: ${responseText}`;
+          }
+        }
+        throw new Error(errorMessage);
+      }
+
+      // Parse successful response
+      let result;
+      try {
+        result = JSON.parse(responseText);
+        console.log("✅ Parsed JSON response:", result);
+      } catch (parseError) {
+        console.error("Failed to parse JSON response:", parseError);
+        throw new Error("Invalid response format from server");
+      }
+
       console.log("✅ Profile saved successfully");
-      console.log("🎯 Server response onboarded value:", result.onboarded);
+      console.log("🎯 Server response onboarded value:", result.data?.onboarded);
       
-      // Redirect to home page - let useOnboarding hook refetch fresh state
-      router.push("/");
+      // Refresh profile context to update global state
+      await refreshProfile();
+      
+      // Redirect to dashboard
+      router.push("/dashboard");
 
     } catch (error) {
-      console.error("Submit error:", error);
-      alert("Failed to save profile. Please try again.");
+      console.error("🔍 SUBMIT ERROR:", error);
+      console.error("🔍 ERROR MESSAGE:", error.message);
+      alert(error.message || "Failed to save profile. Please try again.");
     } finally {
       setSubmitting(false);
     }

@@ -31,42 +31,20 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Button } from "@/components/ui/button";
 
 import { useAuth } from "@clerk/nextjs";
 import { useEffect, useState } from "react";
+import { useProfile } from "@/contexts/ProfileContext";
+import { getDomainLabel } from "@/utils/domainLabels";
 
 const DashboardView = () => {
   const { getToken, userId } = useAuth();
-  const [userProfile, setUserProfile] = useState(null);
+  const { profile } = useProfile();
   const [dashboardStats, setDashboardStats] = useState(null);
+  const [insights, setInsights] = useState(null);
   const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const syncUser = async () => {
-      try {
-        const token = await getToken();
-        if (!token) return;
-
-        const response = await fetch("/api/profile", {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          setUserProfile(data);
-          console.log("User synced with backend:", data);
-        }
-      } catch (error) {
-        console.error("Failed to sync user:", error);
-      }
-    };
-
-    if (userId) {
-      syncUser();
-    }
-  }, [userId, getToken]);
+  const [insightsLoading, setInsightsLoading] = useState(false);
 
   useEffect(() => {
     const fetchDashboardStats = async () => {
@@ -106,35 +84,55 @@ const DashboardView = () => {
     }
   }, [userId, getToken]);
 
-  // Dummy static data for UI/demo purposes (keeping existing market insights)
-  const insights = {
-    marketOutlook: "Positive",
-    growthRate: 12.4,
-    demandLevel: "High",
-    topSkills: ["React", "Node.js", "TypeScript", "Docker"],
-    salaryRanges: [
-      { role: "Frontend Developer", min: 60000, median: 85000, max: 120000 },
-      { role: "Backend Developer", min: 65000, median: 90000, max: 130000 },
-      { role: "Data Scientist", min: 70000, median: 100000, max: 140000 },
-      { role: "DevOps Engineer", min: 65000, median: 95000, max: 135000 },
-    ],
-    keyTrends: [
-      "AI-driven automation",
-      "Remote-first engineering teams",
-      "Cloud-native adoption",
-    ],
-    recommendedSkills: ["Kubernetes", "CI/CD", "SQL", "Observability"],
-    lastUpdated: new Date().toISOString(),
-    nextUpdate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), // 1 week from now
-  };
+  // Fetch insights based on user profile
+  useEffect(() => {
+    const fetchInsights = async () => {
+      if (!profile || !profile.onboarded) {
+        setInsights(null);
+        return;
+      }
+
+      setInsightsLoading(true);
+      try {
+        const token = await getToken();
+        if (!token) return;
+
+        const response = await fetch("/api/dashboard/insights", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            domain: profile.domain,
+            role: profile.role,
+            experience: profile.experience,
+          }),
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          setInsights(data);
+        } else {
+          console.warn("Failed to fetch insights:", response.status);
+        }
+      } catch (error) {
+        console.warn("Error fetching insights:", error.message);
+      } finally {
+        setInsightsLoading(false);
+      }
+    };
+
+    fetchInsights();
+  }, [profile, getToken]);
 
   // Transform salary data for the chart (display in thousands)
-  const salaryData = insights.salaryRanges.map((range) => ({
+  const salaryData = insights?.salary_ranges?.map((range) => ({
     name: range.role,
     min: range.min / 1000,
     max: range.max / 1000,
     median: range.median / 1000,
-  }));
+  })) || [];
 
   const getDemandLevelColor = (level) => {
     switch ((level || "").toLowerCase()) {
@@ -163,13 +161,13 @@ const DashboardView = () => {
   };
 
   const { icon: OutlookIcon, color: outlookColor } =
-    getMarketOutlookInfo(insights.marketOutlook);
+    getMarketOutlookInfo(insights?.market_outlook);
 
   // Format dates using date-fns for nicer UI
-  const lastUpdatedDate = format(new Date(insights.lastUpdated), "dd/MM/yyyy");
-  const nextUpdateDistance = formatDistanceToNow(new Date(insights.nextUpdate), {
+  const lastUpdatedDate = insights?.last_updated ? format(new Date(insights.last_updated), "dd/MM/yyyy") : "Never";
+  const nextUpdateDistance = insights?.next_update ? formatDistanceToNow(new Date(insights.next_update), {
     addSuffix: true,
-  });
+  }) : "Unknown";
 
   if (loading) {
     return (
@@ -182,8 +180,74 @@ const DashboardView = () => {
     );
   }
 
+  // Show onboarding prompt if profile not complete
+  if (!profile || !profile.onboarded) {
+    return (
+      <div className="flex items-center justify-center min-h-96">
+        <div className="text-center">
+          <h1 className="text-3xl font-bold mb-4">Complete Your Profile</h1>
+          <p className="text-muted-foreground mb-8">
+            Please complete onboarding to get personalized career insights.
+          </p>
+          <a href="/onboarding">
+            <Button>Complete Onboarding</Button>
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  if (insightsLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-96">
+        <div className="text-center">
+          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
+          <p className="text-muted-foreground">Generating insights...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
+      {/* Profile Overview */}
+      {profile && profile.onboarded && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Domain</CardTitle>
+              <BriefcaseIcon className="h-4 w-4 text-blue-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{getDomainLabel(profile.domain) || 'Not Set'}</div>
+              <p className="text-xs text-muted-foreground">Career domain</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Role</CardTitle>
+              <Target className="h-4 w-4 text-green-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{profile.role || 'Not Set'}</div>
+              <p className="text-xs text-muted-foreground">Target role</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Experience</CardTitle>
+              <Clock className="h-4 w-4 text-purple-500" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{profile.experience || '0'} years</div>
+              <p className="text-xs text-muted-foreground">Years of experience</p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
       <div className="flex justify-between items-center">
         <Badge variant="outline">Last updated: {lastUpdatedDate}</Badge>
       </div>
@@ -261,7 +325,7 @@ const DashboardView = () => {
             <OutlookIcon className={`h-4 w-4 ${outlookColor}`} />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{insights.marketOutlook}</div>
+            <div className="text-2xl font-bold">{insights?.market_outlook || 'Unknown'}</div>
             <p className="text-xs text-muted-foreground">
               Next update {nextUpdateDistance}
             </p>
@@ -275,9 +339,9 @@ const DashboardView = () => {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {insights.growthRate.toFixed(1)}%
+              {insights?.industry_growth?.toFixed(1) || 0}%
             </div>
-            <Progress value={insights.growthRate} className="mt-2" />
+            <Progress value={insights?.industry_growth || 0} className="mt-2" />
           </CardContent>
         </Card>
 
@@ -287,10 +351,10 @@ const DashboardView = () => {
             <BriefcaseIcon className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{insights.demandLevel}</div>
+            <div className="text-2xl font-bold">{insights?.demand_level || 'Unknown'}</div>
             <div
               className={`h-2 w-full rounded-full mt-2 ${getDemandLevelColor(
-                insights.demandLevel
+                insights?.demand_level
               )}`}
             />
           </CardContent>
@@ -303,11 +367,11 @@ const DashboardView = () => {
           </CardHeader>
           <CardContent>
             <div className="flex flex-wrap gap-1">
-              {insights.topSkills.map((skill) => (
+              {insights?.top_skills?.map((skill) => (
                 <Badge key={skill} variant="secondary">
                   {skill}
                 </Badge>
-              ))}
+              )) || <span className="text-muted-foreground">No skills data</span>}
             </div>
           </CardContent>
         </Card>
@@ -363,12 +427,12 @@ const DashboardView = () => {
           </CardHeader>
           <CardContent>
             <ul className="space-y-4">
-              {insights.keyTrends.map((trend, index) => (
+              {insights?.industry_trends?.map((trend, index) => (
                 <li key={index} className="flex items-start space-x-2">
                   <div className="h-2 w-2 mt-2 rounded-full bg-primary" />
                   <span>{trend}</span>
                 </li>
-              ))}
+              )) || <li className="text-muted-foreground">No trends data available</li>}
             </ul>
           </CardContent>
         </Card>
@@ -380,11 +444,11 @@ const DashboardView = () => {
           </CardHeader>
           <CardContent>
             <div className="flex flex-wrap gap-2">
-              {insights.recommendedSkills.map((skill) => (
+              {insights?.recommended_skills?.map((skill) => (
                 <Badge key={skill} variant="outline">
                   {skill}
                 </Badge>
-              ))}
+              )) || <span className="text-muted-foreground">No recommendations available</span>}
             </div>
           </CardContent>
         </Card>

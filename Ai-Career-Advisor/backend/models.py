@@ -25,12 +25,18 @@ class UserProfile(db.Model):
     phone_number = db.Column(db.String(20), nullable=True)
     date_of_birth = db.Column(db.Date, nullable=True)
     
+    # Onboarding status
+    onboarded = db.Column(db.Boolean, default=False, nullable=False)
+    
     # Storing complex structures as JSON
     education_details = db.Column(db.JSON, nullable=True) 
     # Example: { "highestQualification": "BE", "collegeName": "XYZ", "branch": "CS", "passingYear": 2024, "cgpa": 9.0 }
     
     skills = db.Column(db.JSON, default=list) # Array of strings
     career_goals = db.Column(db.Text, nullable=True)
+    domain = db.Column(db.String(100), nullable=True)  # Career domain for test generation
+    role = db.Column(db.String(100), nullable=True)     # Target role for test generation
+    experience = db.Column(db.String(20), default='0')  # Years of experience as string
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     def __repr__(self):
@@ -68,6 +74,41 @@ class MockTestAttempt(db.Model):
     started_at = db.Column(db.DateTime, default=datetime.utcnow)
     completed_at = db.Column(db.DateTime, nullable=True)
     time_taken = db.Column(db.Integer, default=0) # Seconds
+
+class QuickTestSession(db.Model):
+    id = db.Column(db.String(120), primary_key=True)
+    user_id = db.Column(db.String(120), db.ForeignKey('user.id'), nullable=False)
+    questions = db.Column(db.JSON)
+    answers = db.Column(db.JSON)
+    feedback = db.Column(db.JSON)
+    score = db.Column(db.Integer)
+    status = db.Column(db.String(20), default='created')  # created, started, completed
+    time_limit = db.Column(db.Integer)  # seconds
+    remaining_time = db.Column(db.Integer)  # seconds
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    started_at = db.Column(db.DateTime)
+    completed_at = db.Column(db.DateTime)
+
+    def __repr__(self):
+        return f"QuickTestSession('{self.id}', user: '{self.user_id}', status: '{self.status}')"
+
+class InterviewSession(db.Model):
+    id = db.Column(db.String(120), primary_key=True)
+    user_id = db.Column(db.String(120), db.ForeignKey('user.id'), nullable=False)
+    domain = db.Column(db.String(100))
+    role = db.Column(db.String(100))
+    experience = db.Column(db.String(20))
+    questions = db.Column(db.JSON)
+    answers = db.Column(db.JSON)
+    feedback = db.Column(db.JSON)
+    score = db.Column(db.Integer)
+    status = db.Column(db.String(20), default='created')  # created, started, completed
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    started_at = db.Column(db.DateTime)
+    completed_at = db.Column(db.DateTime)
+
+    def __repr__(self):
+        return f"InterviewSession('{self.id}', user: '{self.user_id}', status: '{self.status}')"
 
 class Document(db.Model):
     id = db.Column(db.Integer, primary_key=True)

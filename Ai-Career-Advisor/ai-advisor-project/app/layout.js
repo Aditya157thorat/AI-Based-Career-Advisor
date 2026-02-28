@@ -35,7 +35,7 @@ export default function RootLayout({ children }) {
             <footer className="bg-muted/50 py-12">
               <div className="container mx-auto px-2 text-center text-gray-200">
                 <p>
-                  Jus Checking Things and Building Stuff
+                  © 2026 AI Career Advisor. Empowering your professional journey with intelligent career guidance.
                 </p>
               </div>
             </footer>

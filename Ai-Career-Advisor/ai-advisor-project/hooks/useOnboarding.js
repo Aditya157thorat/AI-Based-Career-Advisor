@@ -2,36 +2,34 @@
 
 import { useState, useEffect } from "react";
 import { useAuth } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
 
 export const useOnboarding = () => {
   const { isSignedIn, getToken } = useAuth();
+  const router = useRouter();
   const [isOnboarded, setIsOnboarded] = useState(null);
+  const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const checkOnboardingStatus = async () => {
-      console.log('🔍 Checking onboarding status...');
-      console.log('isSignedIn:', isSignedIn);
-      
       if (!isSignedIn) {
-        console.log('❌ User not signed in, setting onboarded to false');
         setIsOnboarded(false);
+        setProfile(null);
         setLoading(false);
         return;
       }
 
       try {
         const token = await getToken();
-        console.log('🔑 Token retrieved:', token ? 'YES' : 'NO');
         
         if (!token) {
-          console.log('❌ No token available, setting onboarded to false');
           setIsOnboarded(false);
+          setProfile(null);
           setLoading(false);
           return;
         }
 
-        console.log('📡 Making API call to /api/profile');
         const response = await fetch("/api/profile", {
           method: "GET",
           headers: {
@@ -40,23 +38,20 @@ export const useOnboarding = () => {
           },
         });
 
-        console.log('📡 API Response status:', response.status);
-
         if (response.ok) {
-          const profile = await response.json();
-          console.log('✅ Profile data received:', profile);
-          console.log('🎯 onboarded field value:', profile.onboarded);
-          setIsOnboarded(profile.onboarded || false);
+          const profileData = await response.json();
+          setProfile(profileData);
+          setIsOnboarded(profileData.onboarded || false);
         } else {
-          console.log('❌ Profile not found or error:', response.status);
           // Profile doesn't exist yet - not onboarded
+          setProfile(null);
           setIsOnboarded(false);
         }
       } catch (error) {
-        console.error('💥 Error checking onboarding status:', error);
+        console.error('Error checking onboarding status:', error);
+        setProfile(null);
         setIsOnboarded(false);
       } finally {
-        console.log('🏁 Loading complete, onboarded:', isOnboarded);
         setLoading(false);
       }
     };
@@ -64,5 +59,18 @@ export const useOnboarding = () => {
     checkOnboardingStatus();
   }, [isSignedIn, getToken]);
 
-  return { isOnboarded, loading };
+  // Redirect logic
+  useEffect(() => {
+    if (!loading) {
+      if (isSignedIn && !isOnboarded) {
+        // User is signed in but not onboarded - redirect to onboarding
+        router.push('/onboarding');
+      } else if (isSignedIn && isOnboarded && window.location.pathname === '/onboarding') {
+        // User is onboarded but on onboarding page - redirect to dashboard
+        router.push('/dashboard');
+      }
+    }
+  }, [isSignedIn, isOnboarded, loading, router]);
+
+  return { isOnboarded, profile, loading };
 };

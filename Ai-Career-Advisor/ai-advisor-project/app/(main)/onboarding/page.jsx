@@ -12,7 +12,6 @@ const OnboardingPage = () => {
 
   useEffect(() => {
     if (!loading && isOnboarded) {
-      console.log("✅ User already onboarded, redirecting to dashboard");
       router.push("/dashboard");
     }
   }, [isOnboarded, loading, router]);

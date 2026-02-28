@@ -2,9 +2,11 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, Sparkles, Loader2 } from 'lucide-react';
+import { ChevronRight, Sparkles, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   Select,
   SelectContent,
@@ -35,6 +37,11 @@ export default function CareerMatchPage() {
 
   const [recommendations, setRecommendations] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [lastRequest, setLastRequest] = useState(null);
+  const [cooldown, setCooldown] = useState(false);
+
+  // Lightweight caching - 3 minutes
+  const CACHE_DURATION = 3 * 60 * 1000; // 3 minutes in milliseconds
 
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -46,7 +53,25 @@ export default function CareerMatchPage() {
       return;
     }
 
+    // Check for cooldown
+    if (cooldown) {
+      alert('Please wait a few moments before generating new recommendations.');
+      return;
+    }
+
+    // Check cache (3-minute cache)
+    const currentRequest = JSON.stringify(formData);
+    const now = Date.now();
+    if (lastRequest) {
+      const { data: cachedData, timestamp } = lastRequest;
+      if (cachedData === currentRequest && (now - timestamp) < CACHE_DURATION) {
+        setRecommendations(cachedData);
+        return;
+      }
+    }
+
     setLoading(true);
+    setCooldown(true);
 
     try {
       // Call AI service to generate recommendations
@@ -71,13 +96,88 @@ For each recommendation, provide:
         }),
       });
 
+      if (!response.ok) {
+        const text = await response.text();
+        let errorMessage = 'Failed to generate recommendations. Please try again.';
+        
+        try {
+          const errorData = JSON.parse(text);
+          errorMessage = errorData.error || errorMessage;
+        } catch {
+          // If it's not JSON, use the raw text
+        }
+        
+        alert(errorMessage);
+        return;
+      }
+
       const data = await response.json();
-      setRecommendations(data.response);
+        
+        // Handle structured JSON responses with multiple fallbacks
+        let recommendationsArray = [];
+        
+        if (data.response) {
+          // Parse the JSON string from the response field
+          try {
+            const parsedResponse = JSON.parse(data.response);
+            
+            if (parsedResponse.recommendations && Array.isArray(parsedResponse.recommendations)) {
+              recommendationsArray = parsedResponse.recommendations;
+            } else if (parsedResponse.data && parsedResponse.data.recommendations && Array.isArray(parsedResponse.data.recommendations)) {
+              recommendationsArray = parsedResponse.data.recommendations;
+            } else {
+              if (Array.isArray(parsedResponse)) {
+                recommendationsArray = parsedResponse;
+              }
+            }
+          } catch (parseError) {
+            // If parsing fails, create a fallback recommendation
+            recommendationsArray = [{
+              title: "Career Information",
+              why_match: data.response || "Career advice based on your profile",
+              required_skills: ["Analysis", "Communication"],
+              learning_resources: ["Online courses", "Industry resources"],
+              salary_range: "Varies by role",
+              next_steps: ["Research specific roles", "Develop required skills"]
+            }];
+          }
+        } else if (data.recommendations && Array.isArray(data.recommendations)) {
+          recommendationsArray = data.recommendations;
+        } else if (data.data && data.data.recommendations && Array.isArray(data.data.recommendations)) {
+          recommendationsArray = data.data.recommendations;
+        } else {
+          // Try all possible locations
+          recommendationsArray = data.recommendations || data.data?.recommendations || data.response?.recommendations || [];
+        }
+        
+        if (recommendationsArray.length > 0) {
+          setRecommendations(recommendationsArray);
+        } else {
+          // Create fallback recommendation
+          recommendationsArray = [{
+            title: "Career Path Exploration",
+            why_match: "Based on your interests and experience",
+            required_skills: ["Research", "Planning", "Communication"],
+            learning_resources: ["Career counseling", "Industry research", "Skill development"],
+            salary_range: "Industry dependent",
+            next_steps: ["Explore specific roles", "Assess skill gaps", "Create development plan"]
+          }];
+          setRecommendations(recommendationsArray);
+        }
+        
+        // Cache the successful response
+        setLastRequest({
+          data: data.recommendations || data.response,
+          timestamp: now
+        });
+      
     } catch (error) {
       console.error('Error generating recommendations:', error);
       alert('Failed to generate recommendations. Please try again.');
     } finally {
       setLoading(false);
+      // Remove cooldown after 2 seconds
+      setTimeout(() => setCooldown(false), 2000);
     }
   };
 
@@ -187,14 +287,14 @@ For each recommendation, provide:
 
                 <Button
                   onClick={generateRecommendations}
-                  disabled={loading}
+                  disabled={loading || cooldown}
                   className="w-full gap-2 h-11"
                   size="lg"
                 >
-                  {loading ? (
+                  {loading || cooldown ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      Analyzing...
+                      {loading ? 'Analyzing...' : 'Please wait...'}
                     </>
                   ) : (
                     <>
@@ -223,38 +323,147 @@ For each recommendation, provide:
                   </CardContent>
                 </Card>
               ) : (
-                <div className="space-y-4">
-                  <Card className="border-primary/50 bg-primary/5">
-                    <CardHeader>
-                      <CardTitle className="flex items-center gap-2">
-                        <Sparkles className="w-5 h-5" />
-                        AI Recommendations
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="prose prose-sm dark:prose-invert max-w-none">
-                        <div className="whitespace-pre-wrap text-sm leading-relaxed">
-                          {recommendations}
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
+                <div className="space-y-6">
+                  {/* Loading Skeleton */}
+                  {loading ? (
+                    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                      {[1, 2, 3].map((i) => (
+                        <Card key={i} className="rounded-2xl shadow-md p-6">
+                          <CardHeader className="pb-4">
+                            <Skeleton className="h-6 w-3/4 rounded" />
+                          </CardHeader>
+                          <CardContent>
+                            <div className="space-y-3">
+                              <Skeleton className="h-4 w-full rounded" />
+                              <Skeleton className="h-4 w-3/4 rounded" />
+                              <Skeleton className="h-4 w-2/3 rounded" />
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  ) : recommendations?.length > 0 ? (
+                    <div>
+                      {/* Recommendations Grid */}
+                      <div className="grid gap-6 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 max-w-6xl mx-auto">
+                        {Array.isArray(recommendations) ? (
+                          <div className="opacity-0 animate-in fade-in duration-500">
+                            {recommendations.map((rec, index) => (
+                              <Card 
+                                key={index} 
+                                className="rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 bg-card p-6"
+                              >
+                                <CardHeader className="pb-4">
+                                  {/* Header Section */}
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div className="flex-1">
+                                      <h3 className="text-xl font-semibold text-foreground">
+                                        {rec.title}
+                                      </h3>
+                                      {/* Salary Badge */}
+                                      <div className="inline-flex items-center mt-2">
+                                        <span className="inline-flex items-center rounded-full bg-primary/10 text-primary px-3 py-1 text-sm font-medium">
+                                          💰 {rec.salary_range}
+                                        </span>
+                                      </div>
+                                    </div>
+                                    <div className="flex-shrink-0">
+                                      <div className="w-10 h-10 rounded-full bg-gradient-to-r from-primary/20 to-primary/10 flex items-center justify-center">
+                                        <span className="text-lg font-bold text-primary">{index + 1}</span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </CardHeader>
+                              
+                                <CardContent className="space-y-6 pt-0">
+                                  {/* Why This Matches You */}
+                                  <div>
+                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-2">
+                                      Why This Matches You
+                                    </h4>
+                                    <p className="text-sm text-foreground leading-relaxed mt-2">
+                                      {rec.why_match}
+                                    </p>
+                                  </div>
 
-                  <div className="flex gap-2">
-                    <Button
-                      onClick={() => setRecommendations(null)}
-                      variant="outline"
-                      className="flex-1"
-                    >
-                      Refine Search
-                    </Button>
-                    <Link href="/sign-up" className="flex-1">
-                      <Button className="w-full gap-2">
-                        Sign Up Now
-                        <ChevronRight className="w-4 h-4" />
-                      </Button>
-                    </Link>
-                  </div>
+                                  {/* Required Skills */}
+                                  <div>
+                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
+                                      Required Skills
+                                    </h4>
+                                    <div className="flex flex-wrap gap-2">
+                                      {rec.required_skills.map((skill, skillIndex) => (
+                                        <span 
+                                          key={skillIndex}
+                                          className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-sm hover:bg-muted/80 transition-colors"
+                                        >
+                                          {skill}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </div>
+
+                                  {/* Learning Resources */}
+                                  <div>
+                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
+                                      Learning Resources
+                                    </h4>
+                                    <ul className="space-y-1 text-sm text-muted-foreground">
+                                      {rec.learning_resources.map((resource, resourceIndex) => (
+                                        <li key={resourceIndex} className="flex items-start gap-2">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-primary/60 mt-1.5 flex-shrink-0"></span>
+                                          <span>{resource}</span>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+
+                                  {/* Next Steps */}
+                                  <div>
+                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
+                                      Next Steps
+                                    </h4>
+                                    <ol className="space-y-2 text-sm text-foreground">
+                                      {rec.next_steps.map((step, stepIndex) => (
+                                        <li key={stepIndex} className="flex items-start gap-3">
+                                          <CheckCircle className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
+                                          <span className="leading-relaxed">{step}</span>
+                                        </li>
+                                      ))}
+                                    </ol>
+                                  </div>
+                                </CardContent>
+                              </Card>
+                            ))}
+                          </div>
+                        ) : (
+                          <Card className="rounded-2xl border-red-200 bg-red-50 p-6">
+                            <CardContent className="text-center">
+                              <AlertCircle className="w-12 h-12 mx-auto text-red-500 mb-4" />
+                              <h3 className="text-lg font-semibold text-red-800 mb-2">
+                                Unable to Load Recommendations
+                              </h3>
+                              <p className="text-sm text-red-600">
+                                Please try again or contact support if the issue persists.
+                              </p>
+                            </CardContent>
+                          </Card>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <Card className="rounded-2xl border-red-200 bg-red-50 p-6">
+                      <CardContent className="text-center">
+                        <AlertCircle className="w-12 h-12 mx-auto text-red-500 mb-4" />
+                        <h3 className="text-lg font-semibold text-red-800 mb-2">
+                          No Recommendations Available
+                        </h3>
+                        <p className="text-sm text-red-600">
+                          Please try again or contact support if the issue persists.
+                        </p>
+                      </CardContent>
+                    </Card>
+                  )}
                 </div>
               )}
             </div>
@@ -280,6 +489,7 @@ For each recommendation, provide:
               <Link href="/career-explorer">
                 <Button size="lg" variant="outline">
                   Back to Industry Explorer
+                  <ChevronRight className="w-4 h-4" />
                 </Button>
               </Link>
             </div>

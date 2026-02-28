@@ -75,6 +75,7 @@ export async function POST(request) {
 
     if (!response.ok) {
       const error = await response.text();
+      console.error("Backend profile error:", error);
       return new Response(
         JSON.stringify({ error: "Failed to save profile", details: error }),
         {

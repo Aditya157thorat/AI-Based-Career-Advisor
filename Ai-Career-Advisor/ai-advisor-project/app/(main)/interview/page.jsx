@@ -4,63 +4,66 @@ import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { CheckCircle2, Trophy, Clock, BarChart3, Loader2, Zap } from "lucide-react";
+import { CheckCircle2, Trophy, Clock, BarChart3, Loader2, Zap, Brain, History } from "lucide-react";
 import { useAuth } from "@clerk/nextjs";
 import { useEffect, useState } from "react";
+import { useProfile } from "@/contexts/ProfileContext";
+import { getDomainLabel } from "@/utils/domainLabels";
 
 export default function InterviewPage() {
   const { getToken } = useAuth();
+  const { profile } = useProfile();
   const [userStats, setUserStats] = useState({
     interviewsCompleted: 0,
     averageScore: 0,
     totalPracticeHours: 0,
     nextGoal: 85,
   });
-  const [tests, setTests] = useState([]);
+  const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Fetch available tests from backend
+  // Fetch interview history and stats
   useEffect(() => {
-    const fetchTests = async () => {
+    const fetchData = async () => {
       try {
-        const response = await fetch("http://localhost:5000/api/tests");
-        if (!response.ok) throw new Error("Failed to fetch tests");
-        
-        const data = await response.json();
-        setTests(data.tests || []);
+        const token = await getToken();
+        if (!token) return;
+
+        // Fetch interview history
+        const historyResponse = await fetch("/api/interview/history", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (historyResponse.ok) {
+          const historyData = await historyResponse.json();
+          setHistory(historyData.sessions || []);
+          
+          // Calculate stats from history
+          const completedSessions = historyData.sessions.filter(s => s.status === 'completed');
+          const totalInterviews = completedSessions.length;
+          const averageScore = totalInterviews > 0 
+            ? Math.round(completedSessions.reduce((sum, s) => sum + (s.score || 0), 0) / totalInterviews)
+            : 0;
+          
+          setUserStats({
+            interviewsCompleted: totalInterviews,
+            averageScore: averageScore,
+            totalPracticeHours: Math.round(totalInterviews * 0.5), // Estimate 30 mins per interview
+            nextGoal: 85,
+          });
+        }
       } catch (err) {
-        console.error("Error fetching tests:", err);
-        setError("Failed to load tests");
+        console.error("Error fetching interview data:", err);
+        setError("Failed to load interview data");
       } finally {
         setLoading(false);
       }
     };
 
-    fetchTests();
-  }, []);
-
-  // Fetch user stats (placeholder for now)
-  useEffect(() => {
-    const fetchUserStats = async () => {
-      try {
-        const token = await getToken();
-        if (!token) return;
-
-        // TODO: Implement user stats endpoint
-        // For now, use placeholder data
-        setUserStats({
-          interviewsCompleted: 0,
-          averageScore: 0,
-          totalPracticeHours: 0,
-          nextGoal: 85,
-        });
-      } catch (err) {
-        console.error("Error fetching user stats:", err);
-      }
-    };
-
-    fetchUserStats();
+    fetchData();
   }, [getToken]);
 
   if (loading) {
@@ -81,13 +84,27 @@ export default function InterviewPage() {
     );
   }
 
+  if (!profile || !profile.onboarded) {
+    return (
+      <div className="text-center">
+        <h1 className="text-6xl font-bold gradient-title mb-4">Interview Practice</h1>
+        <p className="text-xl text-muted-foreground mb-8">
+          Please complete onboarding to access personalized interview practice.
+        </p>
+        <Link href="/onboarding">
+          <Button size="lg">Complete Onboarding</Button>
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div>
       {/* Page title and description */}
       <div className="mb-12 space-y-3 text-center">
         <h1 className="text-5xl md:text-6xl font-bold gradient-title text-center">Interview Practice</h1>
         <p className="text-lg text-muted-foreground text-center mx-auto">
-          Prepare for your next opportunity with AI-powered mock interviews. Practice answering real questions, get instant feedback, and build confidence.
+          Prepare for your next opportunity with AI-powered mock interviews tailored to your {getDomainLabel(profile.domain)} expertise.
         </p>
       </div>
 
@@ -100,7 +117,7 @@ export default function InterviewPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">{userStats.interviewsCompleted}</div>
-            <p className="text-xs text-muted-foreground">This month</p>
+            <p className="text-xs text-muted-foreground">Total completed</p>
           </CardContent>
         </Card>
 
@@ -128,98 +145,130 @@ export default function InterviewPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Progress</CardTitle>
+            <CardTitle className="text-sm font-medium">Domain Focus</CardTitle>
             <BarChart3 className="h-4 w-4 text-purple-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">+7%</div>
-            <p className="text-xs text-muted-foreground">From last week</p>
+            <div className="text-2xl font-bold">{getDomainLabel(profile.domain)}</div>
+            <p className="text-xs text-muted-foreground">{profile.role} level</p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Available Tests */}
-      <div className="mb-8">
-        <h2 className="text-3xl font-bold mb-6">Available Mock Tests</h2>
-        {tests.length === 0 ? (
-          <Card>
-            <CardContent className="text-center py-8">
-              <p className="text-muted-foreground">No mock tests available at the moment.</p>
-            </CardContent>
-          </Card>
-        ) : (
-          <>
-            {/* Primary CTA */}
-            <div className="bg-primary/5 border border-primary/20 rounded-lg p-8 mb-8">
-              <h2 className="text-2xl font-bold mb-3">Ready to Practice?</h2>
-              <p className="text-muted-foreground mb-6">
-                Choose from our available mock tests and start improving your interview skills today.
-              </p>
-              <div className="flex gap-4">
-                <Link href="/interview/select">
-                  <Button size="lg" className="px-8 py-6 text-base font-semibold">
-                    Start Practice
-                  </Button>
-                </Link>
-                <Link href="/interview/quick">
-                  <Button size="lg" variant="outline" className="px-8 py-6 text-base font-semibold">
-                    <Zap className="h-4 w-4 mr-2" />
-                    Quick Test
-                  </Button>
-                </Link>
-              </div>
-            </div>
-
-            {/* Test Cards - Informational Only */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {tests.map((test) => (
-                <Card key={test.id} className="flex flex-col">
-                  <CardHeader>
-                    <CardTitle>{test.title}</CardTitle>
-                    <CardDescription>{test.category} Test</CardDescription>
-                  </CardHeader>
-                  <CardContent className="flex-1">
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="outline">{test.total_questions} Questions</Badge>
-                        <Badge variant="secondary">{test.category}</Badge>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Clock className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm text-muted-foreground">{test.time} minutes</span>
-                      </div>
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Max Score:</span>
-                        <span className="font-medium">{test.total_marks} points</span>
-                      </div>
-                      <div className="pt-2 border-t">
-                        <p className="text-sm text-muted-foreground">
-                          Click "Start Practice" above to view and select from available tests, or try a "Quick Test" for a rapid assessment.
-                        </p>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </>
-        )}
+      {/* Primary CTA */}
+      <div className="bg-primary/5 border border-primary/20 rounded-lg p-8 mb-8">
+        <h2 className="text-2xl font-bold mb-3">Ready to Practice?</h2>
+        <p className="text-muted-foreground mb-6">
+          Get personalized interview questions based on your {profile.experience} years of {getDomainLabel(profile.domain)} experience as a {profile.role}.
+        </p>
+        <div className="flex gap-4">
+          <Link href="/interview/practice">
+            <Button size="lg" className="px-8 py-6 text-base font-semibold">
+              <Brain className="h-4 w-4 mr-2" />
+              Start AI Interview
+            </Button>
+          </Link>
+          <Link href="/interview/quick">
+            <Button size="lg" variant="outline" className="px-8 py-6 text-base font-semibold">
+              <Zap className="h-4 w-4 mr-2" />
+              Quick Test
+            </Button>
+          </Link>
+        </div>
       </div>
 
-      {/* Secondary CTA - Performance Review */}
-      <Card className="mb-8">
-        <CardHeader>
-          <CardTitle>Review Your Performance</CardTitle>
-          <CardDescription>
-            Analyze past interviews, track improvement, and identify areas for growth
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button variant="ghost" className="gap-2">
-            View Past Interviews →
-          </Button>
-        </CardContent>
-      </Card>
+      {/* Interview History */}
+      {history.length > 0 && (
+        <Card className="mb-8">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <History className="h-5 w-5" />
+              Recent Interview Sessions
+            </CardTitle>
+            <CardDescription>
+              Your practice history and progress
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {history.slice(0, 5).map((session) => (
+                <div key={session.session_id} className="flex justify-between items-center p-3 border rounded-lg">
+                  <div>
+                    <div className="font-medium">{getDomainLabel(session.domain)} • {session.role}</div>
+                    <div className="text-sm text-muted-foreground">
+                      {new Date(session.date).toLocaleDateString()} • {session.question_count} questions
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {session.status === 'completed' ? (
+                      <>
+                        <Badge variant={session.score >= 80 ? "default" : session.score >= 60 ? "secondary" : "destructive"}>
+                          {session.score}%
+                        </Badge>
+                        <Badge variant="outline">Completed</Badge>
+                      </>
+                    ) : (
+                      <Badge variant="secondary">In Progress</Badge>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+            {history.length > 5 && (
+              <div className="mt-4 text-center">
+                <Button variant="outline" size="sm">
+                  View All History ({history.length} sessions)
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Features */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Brain className="h-5 w-5 text-blue-500" />
+              AI-Generated Questions
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-muted-foreground">
+              Questions tailored to your specific domain, role, and experience level. Mix of technical and behavioral scenarios.
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-green-500" />
+              Instant Feedback
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-muted-foreground">
+              Get detailed evaluation with strengths, improvement areas, and question-by-question feedback powered by AI.
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BarChart3 className="h-5 w-5 text-purple-500" />
+              Progress Tracking
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-muted-foreground">
+              Track your improvement over time with detailed history and performance analytics.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

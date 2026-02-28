@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { useAuth } from "@clerk/nextjs";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -11,8 +12,10 @@ import { Plus, Trash2, Wand2, Download, Save, Loader2, Upload, X } from "lucide-
 import { toast } from "sonner";
 
 export default function ResumeBuilder() {
+  const { getToken } = useAuth();
   const [activeTab, setActiveTab] = useState("contact");
   const [isEnhancing, setIsEnhancing] = useState(false);
+  const [profile, setProfile] = useState(null);
 
   const [resumeData, setResumeData] = useState({
     contact: {
@@ -37,6 +40,31 @@ export default function ResumeBuilder() {
       setResumeData(JSON.parse(saved));
     }
   }, []);
+
+  // Fetch user profile for enhancement
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const token = await getToken();
+        if (!token) return;
+
+        const response = await fetch("/api/profile", {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          setProfile(data);
+        }
+      } catch (error) {
+        console.error("Error fetching profile:", error);
+      }
+    };
+
+    fetchProfile();
+  }, [getToken]);
 
   // Save to local storage on change
   useEffect(() => {
@@ -102,27 +130,55 @@ export default function ResumeBuilder() {
   };
 
   const enhanceSummary = async () => {
-    if (!resumeData.summary) return toast.error("Write a draft summary first!");
+    if (!resumeData.summary || resumeData.summary.trim().length < 10) {
+      toast.error("Please write a draft summary first (at least 10 characters)!");
+      return;
+    }
+
+    // Check if profile is available
+    if (!profile || !profile.onboarded) {
+      toast.error("Complete onboarding to enable AI enhancement.");
+      return;
+    }
 
     setIsEnhancing(true);
     try {
-      const prompt = `Rewrite and enhance this professional resume summary to be more impactful, professional, and results-oriented. Keep it concise (3-4 sentences max).
+      const token = await getToken();
+      if (!token) {
+        toast.error("Authentication required");
+        return;
+      }
 
-      Original Summary:
-      ${resumeData.summary}`;
-
-      const response = await fetch("http://127.0.0.1:5000/api/chat", {
+      const response = await fetch("/api/resume/enhance-summary", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: prompt }),
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          summary: resumeData.summary.trim(),
+          domain: profile.domain || "",
+          role: profile.role || "",
+          experience: profile.experience || ""
+        }),
       });
 
-      if (!response.ok) throw new Error("Failed");
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to enhance summary");
+      }
+
       const data = await response.json();
-      setResumeData({ ...resumeData, summary: data.response });
-      toast.success("Summary enhanced!");
-    } catch (err) {
-      toast.error("Failed to enhance summary");
+      
+      if (data.enhanced_summary) {
+        setResumeData({ ...resumeData, summary: data.enhanced_summary });
+        toast.success("Summary enhanced successfully!");
+      } else {
+        throw new Error("No enhanced summary returned");
+      }
+    } catch (error) {
+      console.error("Enhancement error:", error);
+      toast.error(error.message || "Failed to enhance summary. Please try again.");
     } finally {
       setIsEnhancing(false);
     }

@@ -29,7 +29,7 @@ export default function CoverLetterPage() {
     The cover letter should be professional, engaging, and highlight why I am a good fit based on the description using standard cover letter formatting.`;
 
     try {
-      const response = await fetch("http://127.0.0.1:5000/api/chat", {
+      const response = await fetch("/api/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

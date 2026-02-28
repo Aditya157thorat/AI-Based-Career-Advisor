@@ -12,21 +12,12 @@ import { features } from "@/data/features";
 import { testimonial } from "@/data/testimonial";
 import { howItWorks } from "@/data/howItWorks";
 import FAQSection from "@/components/faq-section";
-import SignInModal from "@/components/sign-in-modal";
 
 export default function LandingPage() {
   const { isSignedIn } = useAuth();
-  const [signInModalOpen, setSignInModalOpen] = useState(false);
-
-  const handleExploreClick = () => {
-    if (!isSignedIn) {
-      setSignInModalOpen(true);
-    }
-  };
 
   return (
     <>
-      <SignInModal open={signInModalOpen} onOpenChange={setSignInModalOpen} />
       <div className="grid-background" />
 
       {/* Hero */}
