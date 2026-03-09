@@ -20,6 +20,10 @@ import {
   Target,
   Clock,
   Loader2,
+  FileText,
+  PenTool,
+  Video,
+  Lightbulb,
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
 import {
@@ -37,20 +41,38 @@ import { useAuth } from "@clerk/nextjs";
 import { useEffect, useState } from "react";
 import { useProfile } from "@/contexts/ProfileContext";
 import { getDomainLabel } from "@/utils/domainLabels";
+import { useRouter, usePathname } from "next/navigation";
 
 const DashboardView = () => {
   const { getToken, userId } = useAuth();
   const { profile } = useProfile();
+  const router = useRouter();
+  const pathname = usePathname();
   const [dashboardStats, setDashboardStats] = useState(null);
   const [insights, setInsights] = useState(null);
   const [loading, setLoading] = useState(true);
   const [insightsLoading, setInsightsLoading] = useState(false);
 
+  // Handle hash scrolling for #tools
+  useEffect(() => {
+    if (pathname === "/dashboard" && window.location.hash === "#tools") {
+      // Wait a bit for the dashboard to render
+      setTimeout(() => {
+        const toolsSection = document.getElementById("tools");
+        if (toolsSection) {
+          toolsSection.scrollIntoView({ behavior: "smooth" });
+        }
+      }, 500);
+    }
+  }, [pathname]);
+
   useEffect(() => {
     const fetchDashboardStats = async () => {
+      console.log("[Dashboard] Starting dashboard stats fetch");
       try {
         const token = await getToken();
         if (!token) {
+          console.log("[Dashboard] No token available");
           setLoading(false);
           return;
         }
@@ -64,14 +86,14 @@ const DashboardView = () => {
         if (response.ok) {
           const data = await response.json();
           setDashboardStats(data);
-          console.log("Dashboard stats loaded:", data);
+          console.log("[Dashboard] Stats loaded:", data);
         } else {
-          console.warn("Failed to fetch dashboard stats:", response.status);
+          console.warn("[Dashboard] Failed to fetch stats:", response.status);
           // Set default stats if endpoint not available
           setDashboardStats(null);
         }
       } catch (error) {
-        console.warn("Error fetching dashboard stats (using fallback):", error.message);
+        console.warn("[Dashboard] Error fetching stats (using fallback):", error.message);
         // Don't throw error, just use fallback/empty state
         setDashboardStats(null);
       } finally {
@@ -181,7 +203,14 @@ const DashboardView = () => {
   }
 
   // Show onboarding prompt if profile not complete
+  console.log("[Dashboard] Profile check:", { 
+    hasProfile: !!profile, 
+    onboarded: profile?.onboarded, 
+    profileData: profile 
+  });
+  
   if (!profile || !profile.onboarded) {
+    console.log("[Dashboard] Showing onboarding prompt - profile not complete");
     return (
       <div className="flex items-center justify-center min-h-96">
         <div className="text-center">
@@ -196,6 +225,8 @@ const DashboardView = () => {
       </div>
     );
   }
+
+  console.log("[Dashboard] Profile complete, showing dashboard");
 
   if (insightsLoading) {
     return (
@@ -453,6 +484,108 @@ const DashboardView = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Career Tools Section */}
+      <section id="tools" className="scroll-mt-6">
+        <div className="mb-6">
+          <h2 className="text-2xl font-bold mb-2">Career Tools</h2>
+          <p className="text-muted-foreground">Essential tools to advance your career journey</p>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Resume Builder Card */}
+          <Card className="hover:shadow-lg transition-shadow">
+            <CardHeader>
+              <div className="flex items-center space-x-3">
+                <div className="p-2 bg-blue-100 rounded-lg">
+                  <FileText className="h-6 w-6 text-blue-600" />
+                </div>
+                <div>
+                  <CardTitle className="text-lg">Resume Builder</CardTitle>
+                  <CardDescription>Create professional resumes</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground mb-4">
+                Build and customize your resume with AI-powered suggestions and professional templates.
+              </p>
+              <Button asChild className="w-full">
+                <a href="/resume">Build Resume</a>
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Cover Letter Generator Card */}
+          <Card className="hover:shadow-lg transition-shadow">
+            <CardHeader>
+              <div className="flex items-center space-x-3">
+                <div className="p-2 bg-green-100 rounded-lg">
+                  <PenTool className="h-6 w-6 text-green-600" />
+                </div>
+                <div>
+                  <CardTitle className="text-lg">Cover Letter Generator</CardTitle>
+                  <CardDescription>Generate tailored cover letters</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground mb-4">
+                Create personalized cover letters that match your target job and industry requirements.
+              </p>
+              <Button asChild className="w-full">
+                <a href="/cover-letter">Generate Letter</a>
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Mock Interview Practice Card */}
+          <Card className="hover:shadow-lg transition-shadow">
+            <CardHeader>
+              <div className="flex items-center space-x-3">
+                <div className="p-2 bg-purple-100 rounded-lg">
+                  <Video className="h-6 w-6 text-purple-600" />
+                </div>
+                <div>
+                  <CardTitle className="text-lg">Mock Interview Practice</CardTitle>
+                  <CardDescription>Practice interview skills</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground mb-4">
+                Prepare for interviews with AI-powered mock sessions and personalized feedback.
+              </p>
+              <Button asChild className="w-full">
+                <a href="/interview">Start Practice</a>
+              </Button>
+            </CardContent>
+          </Card>
+
+          {/* Career Insights Card */}
+          <Card className="hover:shadow-lg transition-shadow">
+            <CardHeader>
+              <div className="flex items-center space-x-3">
+                <div className="p-2 bg-orange-100 rounded-lg">
+                  <Lightbulb className="h-6 w-6 text-orange-600" />
+                </div>
+                <div>
+                  <CardTitle className="text-lg">Career Insights</CardTitle>
+                  <CardDescription>Explore career opportunities</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground mb-4">
+                Discover career paths, salary insights, and market trends in your industry.
+              </p>
+              <Button asChild className="w-full">
+                <a href="/career-explorer">Explore Careers</a>
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
     </div>
   );
 };

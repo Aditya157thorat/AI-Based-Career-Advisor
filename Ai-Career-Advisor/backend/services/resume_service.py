@@ -6,10 +6,20 @@ def enhance_resume_summary(summary, domain, role, experience):
     """
     Enhance resume summary using OpenRouter AI
     """
+    print(f"[Resume Service] enhance_resume_summary called with:")
+    print(f"  summary: {summary[:50]}...")
+    print(f"  domain: {domain}")
+    print(f"  role: {role}")
+    print(f"  experience: {experience}")
+    
     api_key = os.getenv('OPENROUTER_API_KEY')
     base_url = os.getenv('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1')
     
+    print(f"[Resume Service] API key exists: {bool(api_key)}")
+    print(f"[Resume Service] Base URL: {base_url}")
+    
     if not api_key:
+        print("[Resume Service] No API key found")
         raise ValueError("OpenRouter API key not configured")
     
     # Create professional enhancement prompt
@@ -65,7 +75,8 @@ Return plain text only."""
             raise Exception(f"OpenRouter API error: {response.status_code}")
             
     except Exception as e:
-        print(f"AI enhancement failed: {str(e)}")
+        print(f"[Resume Service] AI enhancement failed: {str(e)}")
+        print(f"[Resume Service] Using fallback enhancement")
         # Return fallback enhanced text
         return get_fallback_enhancement(summary, domain, role, experience)
 
@@ -73,6 +84,12 @@ def get_fallback_enhancement(summary, domain, role, experience):
     """
     Generate fallback enhanced summary when AI fails
     """
+    print(f"[Resume Service] get_fallback_enhancement called:")
+    print(f"  summary: {summary[:50]}...")
+    print(f"  domain: {domain}")
+    print(f"  role: {role}")
+    print(f"  experience: {experience}")
+    
     # Rule-based enhancement
     enhanced = summary.strip()
     
@@ -111,3 +128,5 @@ def get_fallback_enhancement(summary, domain, role, experience):
         enhanced += f" Committed to excellence and continuous improvement in {domain}."
     
     return enhanced.strip()
+
+print("[Resume Service] Resume service module loaded successfully")

@@ -28,13 +28,22 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { useProfile } from "@/contexts/ProfileContext";
 
-// BACKEND INTEGRATION WILL BE ADDED HERE LATER
-
 const OnboardingForm = ({ industries = [] }) => {
   const { getToken, userId } = useAuth();
   const router = useRouter();
   const { refreshProfile } = useProfile();
   const [selectedIndustry, setSelectedIndustry] = useState(null);
+
+  // Phase 5: Prevent multiple submissions - check if already completed
+  useEffect(() => {
+    const completed = localStorage.getItem("onboarding_complete");
+    
+    if (completed === "true") {
+      console.log("🎯 User already completed onboarding, redirecting to dashboard");
+      router.push("/dashboard");
+      return;
+    }
+  }, [router]);
 
   // Sync user on mount
   useEffect(() => {
@@ -64,6 +73,7 @@ const OnboardingForm = ({ industries = [] }) => {
 
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState("");
 
   // Mapping: industry name -> skills placeholder
   const skillsPlaceholders = {
@@ -98,21 +108,42 @@ const OnboardingForm = ({ industries = [] }) => {
     if (form.experience !== "" && Number.isNaN(Number(form.experience))) {
       e.experience = "Please enter a valid number.";
     }
-    // example: you can add more UI-only validations here
+    // Phase 3: Add validation for required fields
+    if (!form.skills || form.skills.trim().length === 0) {
+      e.skills = "Please enter at least one skill.";
+    } else {
+      // Validate skills format (comma-separated)
+      const skillList = form.skills.split(",").map(s => s.trim()).filter(Boolean);
+      if (skillList.length === 0) {
+        e.skills = "Please enter valid skills separated by commas.";
+      }
+    }
+    if (!form.bio || form.bio.trim().length === 0) {
+      e.bio = "Please provide a professional bio.";
+    } else if (form.bio.trim().length < 10) {
+      e.bio = "Bio must be at least 10 characters long.";
+    }
     return e;
   };
 
   const onSubmit = async (e) => {
+    console.log("🚀 Starting onboarding form submission...");
     e.preventDefault();
+    
+    // Clear previous submission errors
+    setSubmissionError("");
+    
     const validationErrors = validate();
     setErrors(validationErrors);
 
     if (Object.keys(validationErrors).length > 0) {
+      console.log("❌ Validation errors:", validationErrors);
       return;
     }
 
     // Real API call
     setSubmitting(true);
+    console.log("📤 Submitting onboarding form to backend...");
 
     try {
       const token = await getToken();
@@ -170,9 +201,14 @@ const OnboardingForm = ({ industries = [] }) => {
         let errorMessage = `Backend error: ${res.status} ${res.statusText}`;
         try {
           const errorData = JSON.parse(responseText);
-          errorMessage = errorData.error || errorData.message || errorMessage;
+          // PHASE 4: Handle structured error responses
+          if (errorData.success === false && errorData.error) {
+            errorMessage = errorData.error;
+          } else {
+            errorMessage = errorData.error || errorData.message || errorMessage;
+          }
         } catch {
-          // If not JSON, use the raw text
+          // If not JSON, use raw text
           if (responseText) {
             errorMessage = `Server error: ${responseText}`;
           }
@@ -185,6 +221,18 @@ const OnboardingForm = ({ industries = [] }) => {
       try {
         result = JSON.parse(responseText);
         console.log("✅ Parsed JSON response:", result);
+        
+        // PHASE 4: Validate structured success response
+        if (result.success === false) {
+          console.error("Backend returned error in success response:", result);
+          throw new Error(result.error || "Backend operation failed");
+        }
+        
+        if (!result.success) {
+          console.error("Missing success field in response:", result);
+          throw new Error("Invalid response format from server");
+        }
+        
       } catch (parseError) {
         console.error("Failed to parse JSON response:", parseError);
         throw new Error("Invalid response format from server");
@@ -192,17 +240,32 @@ const OnboardingForm = ({ industries = [] }) => {
 
       console.log("✅ Profile saved successfully");
       console.log("🎯 Server response onboarded value:", result.data?.onboarded);
+      console.log("🎯 Full result data:", result.data);
+      
+      // PHASE 5: Store onboarding completion state
+      if (result.data?.onboarded) {
+        localStorage.setItem("onboarding_complete", "true");
+        localStorage.setItem("user_profile", JSON.stringify(result.data));
+        console.log("🎯 Onboarding completion stored in localStorage");
+      } else {
+        // Fallback: If API was successful but onboarded flag not set, still complete onboarding
+        console.log("⚠️ API successful but no onboarded flag, setting completion manually");
+        localStorage.setItem("onboarding_complete", "true");
+        localStorage.setItem("user_profile", JSON.stringify(result.data || {}));
+      }
       
       // Refresh profile context to update global state
       await refreshProfile();
+      console.log("🎯 Profile context refreshed");
       
       // Redirect to dashboard
+      console.log("🎯 Redirecting to dashboard...");
       router.push("/dashboard");
 
     } catch (error) {
       console.error("🔍 SUBMIT ERROR:", error);
       console.error("🔍 ERROR MESSAGE:", error.message);
-      alert(error.message || "Failed to save profile. Please try again.");
+      setSubmissionError(error.message || "Failed to save profile. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -221,6 +284,11 @@ const OnboardingForm = ({ industries = [] }) => {
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {submissionError && (
+            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-md">
+              <p className="text-sm text-red-600">{submissionError}</p>
+            </div>
+          )}
           <form onSubmit={onSubmit} className="space-y-6">
             <div className="space-y-2">
               <Label>Industry</Label>
@@ -298,6 +366,9 @@ const OnboardingForm = ({ industries = [] }) => {
               <p className="text-sm text-muted-foreground">
                 Separate multiple skills with commas
               </p>
+              {errors.skills && (
+                <p className="text-sm text-red-500">{errors.skills}</p>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -309,6 +380,9 @@ const OnboardingForm = ({ industries = [] }) => {
                 value={form.bio}
                 onChange={(e) => handleChange("bio", e.target.value)}
               />
+              {errors.bio && (
+                <p className="text-sm text-red-500">{errors.bio}</p>
+              )}
             </div>
 
             <Button type="submit" className="w-full" disabled={submitting}>

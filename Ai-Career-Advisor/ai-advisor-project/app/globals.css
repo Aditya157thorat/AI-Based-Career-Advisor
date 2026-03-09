@@ -128,6 +128,9 @@
   body {
     @apply bg-background text-foreground;
   }
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 .grid-background::before {
@@ -187,4 +190,130 @@
 .hero-image.scrolled {
   transform: rotateX(0deg) scale(0.98) translateY(12px);
   box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+}
+
+/* Print styles for resume export */
+@media print {
+  /* Hide UI elements during print */
+  header,
+  footer,
+  nav,
+  .print\:hidden,
+  button,
+  [class*="bg-muted"],
+  .border,
+  .rounded-lg,
+  .p-8:first-child,
+  .editor-panel {
+    display: none !important;
+  }
+
+  /* Resume export container styles */
+  #resume-export {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 40px !important;
+    max-width: 800px !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    page-break-inside: avoid !important;
+    width: 794px !important;
+    /* Force safe colors - override all modern color functions */
+    --tw-bg-opacity: 1 !important;
+    --tw-text-opacity: 1 !important;
+    --tw-border-opacity: 1 !important;
+  }
+
+  /* Override all nested colors */
+  #resume-export * {
+    color: #000000 !important;
+    background-color: transparent !important;
+    border-color: #000000 !important;
+    /* Force safe text colors */
+    --tw-text-opacity: 1 !important;
+    --tw-bg-opacity: 0 !important;
+  }
+
+  /* Ensure specific elements have correct colors */
+  #resume-export h1,
+  #resume-export h2,
+  #resume-export h3,
+  #resume-export h4,
+  #resume-export h5,
+  #resume-export h6 {
+    color: #000000 !important;
+    background-color: transparent !important;
+    border-color: #000000 !important;
+  }
+
+  #resume-export p,
+  #resume-export span,
+  #resume-export div {
+    color: #000000 !important;
+    background-color: transparent !important;
+  }
+
+  #resume-export a {
+    color: #000000 !important;
+    background-color: transparent !important;
+  }
+
+  #resume-export img {
+    border-color: #d1d5db !important;
+  }
+
+  /* Resume sections */
+  .resume-section {
+    page-break-inside: avoid !important;
+  }
+
+  /* Profile photo styling */
+  .resume-photo {
+    width: 80px !important;
+    height: 80px !important;
+    object-fit: cover !important;
+    border-radius: 50% !important;
+  }
+
+  /* Remove page margins and URL */
+  @page {
+    margin: 0.5cm;
+    size: A4;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-family: Arial, sans-serif !important;
+  }
+
+  /* Ensure text is black on white */
+  * {
+    color: #000000 !important;
+    background: transparent !important;
+  }
+
+  /* Remove all backgrounds and shadows */
+  .bg-white,
+  .shadow-lg {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  /* Ensure proper text sizing */
+  .text-3xl {
+    font-size: 1.5rem !important;
+  }
+  
+  .text-lg {
+    font-size: 1.1rem !important;
+  }
+  
+  .text-sm {
+    font-size: 0.9rem !important;
+  }
 }

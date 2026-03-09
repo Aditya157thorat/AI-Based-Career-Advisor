@@ -7,7 +7,7 @@ export const metadata = {
 
 export default function ResumePage() {
   return (
-    <div>
+    <div className="scroll-behavior-smooth">
       <div className="mb-8 space-y-3 text-center">
         <h1 className="text-5xl md:text-6xl font-bold gradient-title text-center">
           Resume Builder
@@ -16,7 +16,7 @@ export default function ResumePage() {
           Create a professional resume with AI-powered suggestions tailored to your career goals
         </p>
       </div>
-      <div className="container mx-auto py-6 px-4">
+      <div className="container mx-auto px-4">
         <ResumeBuilder />
       </div>
     </div>
