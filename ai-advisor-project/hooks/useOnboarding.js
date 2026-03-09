@@ -13,9 +13,20 @@ export const useOnboarding = () => {
 
   useEffect(() => {
     const checkOnboardingStatus = async () => {
+      // Phase 2 & 4: Check localStorage first for onboarding completion
+      const onboardingComplete = localStorage.getItem("onboarding_complete");
+      
       if (!isSignedIn) {
         setIsOnboarded(false);
         setProfile(null);
+        setLoading(false);
+        return;
+      }
+
+      // If localStorage indicates onboarding is complete, skip backend check
+      if (onboardingComplete === "true") {
+        setIsOnboarded(true);
+        setProfile(JSON.parse(localStorage.getItem("user_profile") || "{}"));
         setLoading(false);
         return;
       }
@@ -42,6 +53,12 @@ export const useOnboarding = () => {
           const profileData = await response.json();
           setProfile(profileData);
           setIsOnboarded(profileData.onboarded || false);
+          
+          // Phase 4: Update localStorage if backend shows onboarding is complete
+          if (profileData.onboarded) {
+            localStorage.setItem("onboarding_complete", "true");
+            localStorage.setItem("user_profile", JSON.stringify(profileData));
+          }
         } else {
           // Profile doesn't exist yet - not onboarded
           setProfile(null);
@@ -59,18 +76,8 @@ export const useOnboarding = () => {
     checkOnboardingStatus();
   }, [isSignedIn, getToken]);
 
-  // Redirect logic
-  useEffect(() => {
-    if (!loading) {
-      if (isSignedIn && !isOnboarded) {
-        // User is signed in but not onboarded - redirect to onboarding
-        router.push('/onboarding');
-      } else if (isSignedIn && isOnboarded && window.location.pathname === '/onboarding') {
-        // User is onboarded but on onboarding page - redirect to dashboard
-        router.push('/dashboard');
-      }
-    }
-  }, [isSignedIn, isOnboarded, loading, router]);
+  // Phase 1: Remove global redirect logic - only check status, don't redirect
+  // Redirect logic should be handled at the page level (dashboard, onboarding pages)
 
   return { isOnboarded, profile, loading };
 };

@@ -27,31 +27,127 @@ const experienceLevels = [
   { value: 'expert', label: 'Expert (10+ years)' },
 ];
 
+const domainSpecificRoles = {
+  tech: [
+    'Software Developer', 'DevOps Engineer', 'Data Scientist', 'System Architect',
+    'Cloud Engineer', 'AI/ML Engineer', 'Frontend Developer', 'Backend Developer',
+    'Full Stack Developer', 'Site Reliability Engineer', 'Security Engineer', 'Network Engineer'
+  ],
+  finance: [
+    'Financial Analyst', 'Investment Banker', 'Risk Manager', 'Portfolio Manager',
+    'Quantitative Analyst', 'Credit Analyst', 'Treasury Analyst', 'Compliance Officer'
+  ],
+  healthcare: [
+    'Healthcare Administrator', 'Medical Director', 'Clinical Research Coordinator',
+    'Healthcare Consultant', 'Hospital Administrator', 'Healthcare IT Specialist'
+  ],
+  consulting: [
+    'Management Consultant', 'Strategy Consultant', 'Business Analyst',
+    'Process Consultant', 'Organizational Consultant', 'Technology Consultant'
+  ]
+};
+
 export default function CareerMatchPage() {
   const [formData, setFormData] = useState({
+    domain: '',
+    role: '',
     experience: '',
     interests: '',
     skills: '',
     goals: '',
   });
 
-  const [recommendations, setRecommendations] = useState(null);
+  const [recommendations, setRecommendations] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
   const [lastRequest, setLastRequest] = useState(null);
   const [cooldown, setCooldown] = useState(false);
 
   // Lightweight caching - 3 minutes
   const CACHE_DURATION = 3 * 60 * 1000; // 3 minutes in milliseconds
 
+  // Domain-specific fallback recommendations
+  const getDomainFallback = (domain, userRole) => {
+    const fallbacks = {
+      'Technology': [
+        {
+          title: 'Software Developer',
+          why_match: 'Aligns with technology domain and development interests',
+          required_skills: ['Programming', 'Problem-solving', 'Version Control', 'Testing'],
+          learning_resources: ['Coding bootcamps', 'Online courses', 'Open source projects', 'Tech meetups'],
+          salary_range: '$70,000 - $120,000',
+          next_steps: ['Learn programming languages', 'Build portfolio projects', 'Contribute to open source', 'Apply to tech companies']
+        },
+        {
+          title: 'DevOps Engineer',
+          why_match: 'Combines development and operations in tech domain',
+          required_skills: ['Cloud platforms', 'CI/CD', 'Containerization', 'Scripting'],
+          learning_resources: ['AWS/Azure certifications', 'Docker/Kubernetes courses', 'DevOps tutorials', 'Infrastructure as code'],
+          salary_range: '$85,000 - $140,000',
+          next_steps: ['Learn cloud platforms', 'Master containerization', 'Study CI/CD pipelines', 'Get certifications']
+        }
+      ],
+      'Cybersecurity': [
+        {
+          title: 'SOC Analyst',
+          why_match: 'Entry-level cybersecurity role focused on monitoring and defense',
+          required_skills: ['Security monitoring', 'SIEM tools', 'Incident response', 'Threat analysis'],
+          learning_resources: ['CompTIA Security+', 'SIEM tool training', 'Security operations courses', 'Threat hunting workshops'],
+          salary_range: '$60,000 - $95,000',
+          next_steps: ['Get Security+ certification', 'Learn SIEM tools', 'Practice threat detection', 'Join security communities']
+        },
+        {
+          title: 'Penetration Tester',
+          why_match: 'Directly aligns with ethical hacking and security testing interests',
+          required_skills: ['Ethical hacking', 'Vulnerability assessment', 'Network security', 'Report writing'],
+          learning_resources: ['CEH certification', 'Bug bounty platforms', 'Security conferences', 'Penetration testing tools'],
+          salary_range: '$75,000 - $130,000',
+          next_steps: ['Study ethical hacking', 'Get CEH certified', 'Practice on bug bounty platforms', 'Build security tools']
+        },
+        {
+          title: 'Security Engineer',
+          why_match: 'Builds and maintains security infrastructure',
+          required_skills: ['Network security', 'Firewall management', 'Security architecture', 'Risk assessment'],
+          learning_resources: ['Security architecture courses', 'Firewall certifications', 'Cloud security training', 'Security frameworks'],
+          salary_range: '$80,000 - $140,000',
+          next_steps: ['Learn security frameworks', 'Master network security', 'Study cloud security', 'Get security certifications']
+        }
+      ],
+      'Finance': [
+        {
+          title: 'Financial Analyst',
+          why_match: 'Core finance role focused on analysis and reporting',
+          required_skills: ['Financial modeling', 'Data analysis', 'Excel', 'Financial reporting'],
+          learning_resources: ['CFA program', 'Financial modeling courses', 'Excel advanced training', 'Market analysis workshops'],
+          salary_range: '$65,000 - $110,000',
+          next_steps: ['Study financial modeling', 'Learn data analysis', 'Get CFA certification', 'Practice market research']
+        }
+      ]
+    };
+    
+    return fallbacks[domain] || fallbacks['Technology'];
+  };
+
   const handleChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
   const generateRecommendations = async () => {
-    if (!formData.experience || !formData.interests) {
-      alert('Please fill in required fields (Experience & Interests)');
+    if (!formData.domain || !formData.role || !formData.experience) {
+      alert('Please fill in required fields (Domain, Role & Experience)');
       return;
     }
+
+    // Log the payload for debugging
+    const payload = {
+      domain: formData.domain,
+      role: formData.role,
+      experience: experienceLevels.find((e) => e.value === formData.experience)?.label,
+      interests: formData.interests,
+      skills: formData.skills,
+      goals: formData.goals
+    };
+    console.log('Career Match Request Payload:', payload);
 
     // Check for cooldown
     if (cooldown) {
@@ -65,12 +161,13 @@ export default function CareerMatchPage() {
     if (lastRequest) {
       const { data: cachedData, timestamp } = lastRequest;
       if (cachedData === currentRequest && (now - timestamp) < CACHE_DURATION) {
-        setRecommendations(cachedData);
+        // Return cached recommendations
         return;
       }
     }
 
     setLoading(true);
+    setError(null);
     setCooldown(true);
 
     try {
@@ -79,20 +176,38 @@ export default function CareerMatchPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message: `Based on the following profile, suggest 5 career paths with specific roles and steps to achieve them:
-          
-Experience Level: ${experienceLevels.find((e) => e.value === formData.experience)?.label}
-Interests: ${formData.interests}
-Skills: ${formData.skills || 'Not specified'}
-Goals: ${formData.goals || 'Not specified'}
+          message: `Generate 5 realistic career paths ONLY within the ${payload.domain} domain.
 
-For each recommendation, provide:
-1. Career Path Name
-2. Why it matches
-3. Required Skills
-4. Learning Resources
-5. Salary Range (approximate)
-6. Next Steps`,
+User Details:
+Domain: ${payload.domain}
+Role Interest: ${payload.role}
+Experience Level: ${payload.experience}
+Interests: ${payload.interests || 'Not specified'}
+Skills: ${payload.skills || 'Not specified'}
+Goals: ${payload.goals || 'Not specified'}
+
+STRICT RULES:
+- Do NOT suggest careers outside the ${payload.domain} domain
+- If domain is Cybersecurity, ONLY return cybersecurity roles
+- Must align with user's role interest: ${payload.role}
+- No generic business or marketing jobs
+- No cross-domain suggestions
+
+Return STRICT JSON:
+{
+  "recommendations": [
+    {
+      "title": "...",
+      "why_match": "...",
+      "required_skills": [...],
+      "learning_resources": [...],
+      "salary_range": "...",
+      "next_steps": [...]
+    }
+  ]
+}
+
+No markdown. No explanation. No extra text.`,
         }),
       });
 
@@ -112,68 +227,91 @@ For each recommendation, provide:
       }
 
       const data = await response.json();
-        
-        // Handle structured JSON responses with multiple fallbacks
-        let recommendationsArray = [];
-        
+      
+      // Handle response with proper error handling
+      let recommendationsArray = [];
+      
+      try {
         if (data.response) {
-          // Parse the JSON string from the response field
-          try {
-            const parsedResponse = JSON.parse(data.response);
-            
-            if (parsedResponse.recommendations && Array.isArray(parsedResponse.recommendations)) {
-              recommendationsArray = parsedResponse.recommendations;
-            } else if (parsedResponse.data && parsedResponse.data.recommendations && Array.isArray(parsedResponse.data.recommendations)) {
-              recommendationsArray = parsedResponse.data.recommendations;
-            } else {
-              if (Array.isArray(parsedResponse)) {
-                recommendationsArray = parsedResponse;
-              }
-            }
-          } catch (parseError) {
-            // If parsing fails, create a fallback recommendation
-            recommendationsArray = [{
-              title: "Career Information",
-              why_match: data.response || "Career advice based on your profile",
-              required_skills: ["Analysis", "Communication"],
-              learning_resources: ["Online courses", "Industry resources"],
-              salary_range: "Varies by role",
-              next_steps: ["Research specific roles", "Develop required skills"]
-            }];
-          }
-        } else if (data.recommendations && Array.isArray(data.recommendations)) {
+          // Try to parse JSON string from response field
+          const parsedResponse = JSON.parse(data.response);
+          recommendationsArray = parsedResponse.recommendations || parsedResponse.data?.recommendations || parsedResponse || [];
+        } else if (data.recommendations) {
           recommendationsArray = data.recommendations;
-        } else if (data.data && data.data.recommendations && Array.isArray(data.data.recommendations)) {
+        } else if (data.data?.recommendations) {
           recommendationsArray = data.data.recommendations;
         } else {
-          // Try all possible locations
-          recommendationsArray = data.recommendations || data.data?.recommendations || data.response?.recommendations || [];
+          // Fallback: treat entire response as recommendations if it's an array
+          recommendationsArray = Array.isArray(data) ? data : [];
         }
         
-        if (recommendationsArray.length > 0) {
-          setRecommendations(recommendationsArray);
-        } else {
-          // Create fallback recommendation
-          recommendationsArray = [{
-            title: "Career Path Exploration",
-            why_match: "Based on your interests and experience",
-            required_skills: ["Research", "Planning", "Communication"],
-            learning_resources: ["Career counseling", "Industry research", "Skill development"],
-            salary_range: "Industry dependent",
-            next_steps: ["Explore specific roles", "Assess skill gaps", "Create development plan"]
-          }];
-          setRecommendations(recommendationsArray);
+        // Ensure we have an array
+        if (!Array.isArray(recommendationsArray)) {
+          recommendationsArray = [];
         }
         
-        // Cache the successful response
-        setLastRequest({
-          data: data.recommendations || data.response,
-          timestamp: now
-        });
+      } catch (parseError) {
+        console.error('Error parsing response:', parseError);
+        // Create fallback recommendation on parse error
+        recommendationsArray = [{
+          title: "Career Path Exploration",
+          why_match: "Based on your interests and experience profile",
+          required_skills: ["Research", "Planning", "Communication"],
+          learning_resources: ["Career counseling", "Industry research", "Skill development platforms"],
+          salary_range: "Industry dependent",
+          next_steps: ["Research specific roles in your field", "Assess current skill gaps", "Create a development plan"]
+        }];
+      }
+      
+      // Set recommendations and cache the successful response
+      setRecommendations(recommendationsArray);
+      setLastRequest({
+        data: currentRequest,
+        timestamp: now
+      });
+      
+      // Domain validation - check if recommendations are relevant
+      const domainKeywords = {
+        'Cybersecurity': ['security', 'cyber', 'penetration', 'analyst', 'red team', 'soc', 'ethical hacker', 'threat', 'vulnerability'],
+        'Technology': ['software', 'developer', 'engineer', 'data', 'cloud', 'devops', 'system', 'network', 'frontend', 'backend'],
+        'Finance': ['financial', 'analyst', 'investment', 'banking', 'risk', 'portfolio', 'credit', 'treasury'],
+        'Healthcare': ['healthcare', 'medical', 'clinical', 'hospital', 'health', 'patient'],
+        'Business': ['business', 'management', 'strategy', 'consultant', 'analyst', 'project', 'product']
+      };
+      
+      const selectedDomain = industries.find(ind => 
+        ind.name.toLowerCase().includes(payload.domain.toLowerCase()) || 
+        ind.id === payload.domain
+      );
+      
+      const domainName = selectedDomain?.name || payload.domain;
+      const keywords = domainKeywords[domainName] || domainKeywords[payload.domain] || [];
+      
+      const validRecommendations = recommendationsArray.filter(rec => {
+        const title = (rec.title || '').toLowerCase();
+        return keywords.length === 0 || keywords.some(keyword => title.includes(keyword.toLowerCase()));
+      });
+      
+      if (validRecommendations.length === 0 && recommendationsArray.length > 0) {
+        // Invalid recommendations - use domain-specific fallback
+        console.warn('Invalid recommendations detected, using fallback');
+        const fallbackRecommendations = getDomainFallback(domainName, payload.role);
+        setRecommendations(fallbackRecommendations);
+        setError('AI returned irrelevant suggestions. Showing domain-specific recommendations instead.');
+      } else if (validRecommendations.length < recommendationsArray.length) {
+        // Some invalid recommendations filtered out
+        setRecommendations(validRecommendations);
+        console.log('Filtered out irrelevant recommendations');
+      }
+      
+      if (recommendationsArray.length === 0) {
+        setError('No recommendations could be generated. Please try with different information.');
+      }
       
     } catch (error) {
       console.error('Error generating recommendations:', error);
-      alert('Failed to generate recommendations. Please try again.');
+      setError('Failed to generate recommendations. Please try again.');
+      setRecommendations([]);
     } finally {
       setLoading(false);
       // Remove cooldown after 2 seconds
@@ -219,6 +357,66 @@ For each recommendation, provide:
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
+                {/* Domain Selection */}
+                <div className="space-y-2">
+                  <Label htmlFor="domain" className="font-semibold">
+                    Career Domain <span className="text-red-500">*</span>
+                  </Label>
+                  <Select
+                    value={formData.domain}
+                    onValueChange={(value) => handleChange('domain', value)}
+                  >
+                    <SelectTrigger id="domain">
+                      <SelectValue placeholder="Select your career domain" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {industries.map((industry) => (
+                          <SelectItem key={industry.id} value={industry.name}>
+                            {industry.name}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Role Selection */}
+                <div className="space-y-2">
+                  <Label htmlFor="role" className="font-semibold">
+                    Target Role <span className="text-red-500">*</span>
+                  </Label>
+                  <Select
+                    value={formData.role}
+                    onValueChange={(value) => handleChange('role', value)}
+                    disabled={!formData.domain}
+                  >
+                    <SelectTrigger id="role">
+                      <SelectValue placeholder="Select your target role" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {formData.domain && (
+                          <>
+                            {domainSpecificRoles[formData.domain.toLowerCase()]?.map((role) => (
+                              <SelectItem key={role} value={role}>
+                                {role}
+                              </SelectItem>
+                            )) || (
+                              <>
+                                <SelectItem value="Specialist">Specialist</SelectItem>
+                                <SelectItem value="Manager">Manager</SelectItem>
+                                <SelectItem value="Director">Director</SelectItem>
+                                <SelectItem value="Consultant">Consultant</SelectItem>
+                                <SelectItem value="Analyst">Analyst</SelectItem>
+                              </>
+                            )}
+                          </>
+                        )}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </div>
                 {/* Experience Level */}
                 <div className="space-y-2">
                   <Label htmlFor="experience" className="font-semibold">
@@ -308,7 +506,128 @@ For each recommendation, provide:
 
             {/* Recommendations Display */}
             <div className="space-y-4">
-              {!recommendations ? (
+              {loading && recommendations.length === 0 ? (
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {[1, 2, 3].map((i) => (
+                    <Card key={i} className="rounded-2xl shadow-md p-6">
+                      <CardHeader className="pb-4">
+                        <Skeleton className="h-6 w-3/4 rounded" />
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-3">
+                          <Skeleton className="h-4 w-full rounded" />
+                          <Skeleton className="h-4 w-3/4 rounded" />
+                          <Skeleton className="h-4 w-2/3 rounded" />
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              ) : error ? (
+                <Card className="rounded-2xl border-red-200 bg-red-50 p-6">
+                  <CardContent className="text-center">
+                    <AlertCircle className="w-12 h-12 mx-auto text-red-500 mb-4" />
+                    <h3 className="text-lg font-semibold text-red-800 mb-2">
+                      Unable to Generate Recommendations
+                    </h3>
+                    <p className="text-sm text-red-600 mb-4">
+                      {error}
+                    </p>
+                    <Button 
+                      onClick={() => {
+                        setError(null);
+                        setRecommendations([]);
+                      }}
+                      variant="outline"
+                      size="sm"
+                    >
+                      Try Again
+                    </Button>
+                  </CardContent>
+                </Card>
+              ) : recommendations.length > 0 ? (
+                <div className="space-y-6">
+                  {/* Recommendations Grid */}
+                  <div className="grid gap-6 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 max-w-6xl mx-auto">
+                    {recommendations.map((rec, index) => (
+                      <Card 
+                        key={index} 
+                        className="rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 bg-card p-6"
+                      >
+                        <CardHeader className="pb-4">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex-1">
+                              <h3 className="text-xl font-semibold text-foreground">
+                                {rec.title}
+                              </h3>
+                              <div className="inline-flex items-center mt-2">
+                                <span className="inline-flex items-center rounded-full bg-primary/10 text-primary px-3 py-1 text-sm font-medium">
+                                  💰 {rec.salary_range}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </CardHeader>
+                      
+                        <CardContent className="space-y-6 pt-0">
+                          <div>
+                            <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-2">
+                              Why This Matches You
+                            </h4>
+                            <p className="text-sm text-foreground leading-relaxed">
+                              {rec.why_match}
+                            </p>
+                          </div>
+
+                          <div>
+                            <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
+                              Required Skills
+                            </h4>
+                            <div className="flex flex-wrap gap-2">
+                              {(rec.required_skills || []).map((skill, skillIndex) => (
+                                <span 
+                                  key={skillIndex}
+                                  className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-sm hover:bg-muted/80 transition-colors"
+                                >
+                                  {skill}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div>
+                            <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
+                              Learning Resources
+                            </h4>
+                            <ul className="space-y-1 text-sm text-muted-foreground">
+                              {(rec.learning_resources || []).map((resource, resourceIndex) => (
+                                <li key={resourceIndex} className="flex items-start gap-2">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-primary/60 mt-1.5 flex-shrink-0"></span>
+                                  <span>{resource}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+
+                          <div>
+                            <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
+                              Next Steps
+                            </h4>
+                            <ol className="space-y-2 text-sm text-foreground">
+                              {(rec.next_steps || []).map((step, stepIndex) => (
+                                <li key={stepIndex} className="flex items-start gap-3">
+                                  <CheckCircle className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
+                                  <span className="leading-relaxed">{step}</span>
+                                </li>
+                              ))}
+                            </ol>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              ) : (
                 <Card className="h-full flex items-center justify-center min-h-96">
                   <CardContent className="text-center space-y-4">
                     <Sparkles className="w-12 h-12 mx-auto text-muted-foreground" />
@@ -322,149 +641,6 @@ For each recommendation, provide:
                     </div>
                   </CardContent>
                 </Card>
-              ) : (
-                <div className="space-y-6">
-                  {/* Loading Skeleton */}
-                  {loading ? (
-                    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                      {[1, 2, 3].map((i) => (
-                        <Card key={i} className="rounded-2xl shadow-md p-6">
-                          <CardHeader className="pb-4">
-                            <Skeleton className="h-6 w-3/4 rounded" />
-                          </CardHeader>
-                          <CardContent>
-                            <div className="space-y-3">
-                              <Skeleton className="h-4 w-full rounded" />
-                              <Skeleton className="h-4 w-3/4 rounded" />
-                              <Skeleton className="h-4 w-2/3 rounded" />
-                            </div>
-                          </CardContent>
-                        </Card>
-                      ))}
-                    </div>
-                  ) : recommendations?.length > 0 ? (
-                    <div>
-                      {/* Recommendations Grid */}
-                      <div className="grid gap-6 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 max-w-6xl mx-auto">
-                        {Array.isArray(recommendations) ? (
-                          <div className="opacity-0 animate-in fade-in duration-500">
-                            {recommendations.map((rec, index) => (
-                              <Card 
-                                key={index} 
-                                className="rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 bg-card p-6"
-                              >
-                                <CardHeader className="pb-4">
-                                  {/* Header Section */}
-                                  <div className="flex items-start justify-between gap-3">
-                                    <div className="flex-1">
-                                      <h3 className="text-xl font-semibold text-foreground">
-                                        {rec.title}
-                                      </h3>
-                                      {/* Salary Badge */}
-                                      <div className="inline-flex items-center mt-2">
-                                        <span className="inline-flex items-center rounded-full bg-primary/10 text-primary px-3 py-1 text-sm font-medium">
-                                          💰 {rec.salary_range}
-                                        </span>
-                                      </div>
-                                    </div>
-                                    <div className="flex-shrink-0">
-                                      <div className="w-10 h-10 rounded-full bg-gradient-to-r from-primary/20 to-primary/10 flex items-center justify-center">
-                                        <span className="text-lg font-bold text-primary">{index + 1}</span>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </CardHeader>
-                              
-                                <CardContent className="space-y-6 pt-0">
-                                  {/* Why This Matches You */}
-                                  <div>
-                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-2">
-                                      Why This Matches You
-                                    </h4>
-                                    <p className="text-sm text-foreground leading-relaxed mt-2">
-                                      {rec.why_match}
-                                    </p>
-                                  </div>
-
-                                  {/* Required Skills */}
-                                  <div>
-                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
-                                      Required Skills
-                                    </h4>
-                                    <div className="flex flex-wrap gap-2">
-                                      {rec.required_skills.map((skill, skillIndex) => (
-                                        <span 
-                                          key={skillIndex}
-                                          className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-sm hover:bg-muted/80 transition-colors"
-                                        >
-                                          {skill}
-                                        </span>
-                                      ))}
-                                    </div>
-                                  </div>
-
-                                  {/* Learning Resources */}
-                                  <div>
-                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
-                                      Learning Resources
-                                    </h4>
-                                    <ul className="space-y-1 text-sm text-muted-foreground">
-                                      {rec.learning_resources.map((resource, resourceIndex) => (
-                                        <li key={resourceIndex} className="flex items-start gap-2">
-                                          <span className="w-1.5 h-1.5 rounded-full bg-primary/60 mt-1.5 flex-shrink-0"></span>
-                                          <span>{resource}</span>
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  </div>
-
-                                  {/* Next Steps */}
-                                  <div>
-                                    <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide mb-3">
-                                      Next Steps
-                                    </h4>
-                                    <ol className="space-y-2 text-sm text-foreground">
-                                      {rec.next_steps.map((step, stepIndex) => (
-                                        <li key={stepIndex} className="flex items-start gap-3">
-                                          <CheckCircle className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
-                                          <span className="leading-relaxed">{step}</span>
-                                        </li>
-                                      ))}
-                                    </ol>
-                                  </div>
-                                </CardContent>
-                              </Card>
-                            ))}
-                          </div>
-                        ) : (
-                          <Card className="rounded-2xl border-red-200 bg-red-50 p-6">
-                            <CardContent className="text-center">
-                              <AlertCircle className="w-12 h-12 mx-auto text-red-500 mb-4" />
-                              <h3 className="text-lg font-semibold text-red-800 mb-2">
-                                Unable to Load Recommendations
-                              </h3>
-                              <p className="text-sm text-red-600">
-                                Please try again or contact support if the issue persists.
-                              </p>
-                            </CardContent>
-                          </Card>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <Card className="rounded-2xl border-red-200 bg-red-50 p-6">
-                      <CardContent className="text-center">
-                        <AlertCircle className="w-12 h-12 mx-auto text-red-500 mb-4" />
-                        <h3 className="text-lg font-semibold text-red-800 mb-2">
-                          No Recommendations Available
-                        </h3>
-                        <p className="text-sm text-red-600">
-                          Please try again or contact support if the issue persists.
-                        </p>
-                      </CardContent>
-                    </Card>
-                  )}
-                </div>
               )}
             </div>
           </div>

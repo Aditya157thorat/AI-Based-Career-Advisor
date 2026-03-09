@@ -37,7 +37,13 @@ export const ProfileProvider = ({ children }) => {
 
         if (response.ok) {
           const profileData = await response.json();
-          setProfile(profileData);
+          // Handle structured API response format
+          if (profileData.success && profileData.data) {
+            setProfile(profileData.data);
+          } else {
+            console.error('Invalid profile response format:', profileData);
+            setProfile({ onboarded: false });
+          }
         } else {
           setProfile({ onboarded: false });
         }
@@ -75,7 +81,13 @@ export const ProfileProvider = ({ children }) => {
 
         if (response.ok) {
           const profileData = await response.json();
-          setProfile(profileData);
+          // Handle structured API response format
+          if (profileData.success && profileData.data) {
+            setProfile(profileData.data);
+          } else {
+            console.error('Invalid profile response format:', profileData);
+            setProfile({ onboarded: false });
+          }
         } else {
           setProfile({ onboarded: false });
         }

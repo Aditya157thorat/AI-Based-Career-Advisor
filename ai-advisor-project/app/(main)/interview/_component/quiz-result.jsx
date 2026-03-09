@@ -50,7 +50,7 @@ export default function QuizResult({ result }) {
             {/* Main Score */}
             <div className="text-center">
               <div className={`text-4xl font-bold ${getScoreColor(result.percentage)}`}>
-                {result.score}/{result.max_score}
+                {result.correct_answers}/{result.total_questions}
               </div>
               <p className="text-sm text-muted-foreground mt-1">Score</p>
               <Badge variant="outline" className="mt-2">
@@ -115,8 +115,8 @@ export default function QuizResult({ result }) {
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-2">
                         <span className="text-sm font-medium">Question {index + 1}</span>
-                        <Badge variant={feedback.score >= 6 ? "default" : feedback.score > 0 ? "secondary" : "destructive"}>
-                          {feedback.score}/10 points
+                        <Badge variant={feedback.result === 'correct' ? "default" : feedback.result === 'incorrect' ? "destructive" : "secondary"}>
+                          {feedback.result === 'correct' ? 'Correct' : feedback.result === 'incorrect' ? 'Incorrect' : 'Not Answered'}
                         </Badge>
                       </div>
                       <p className="text-sm text-muted-foreground mb-2">
@@ -124,12 +124,12 @@ export default function QuizResult({ result }) {
                       </p>
                     </div>
                     <div className="ml-4">
-                      {feedback.score >= 6 ? (
+                      {feedback.result === 'correct' ? (
                         <CheckCircle2 className="h-5 w-5 text-green-500" />
-                      ) : feedback.score > 0 ? (
-                        <Lightbulb className="h-5 w-5 text-yellow-500" />
-                      ) : (
+                      ) : feedback.result === 'incorrect' ? (
                         <XCircle className="h-5 w-5 text-red-500" />
+                      ) : (
+                        <Lightbulb className="h-5 w-5 text-yellow-500" />
                       )}
                     </div>
                   </div>
@@ -140,7 +140,7 @@ export default function QuizResult({ result }) {
                     <p className="text-sm bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 p-2 rounded border border-gray-200 dark:border-gray-700 whitespace-pre-wrap">
                       {(() => {
                         if (!feedback.user_answer && feedback.user_answer !== 0) {
-                          return "No answer provided";
+                          return "Not Answered";
                         }
                         
                         // For MCQ questions, user_answer is an index (0, 1, 2, 3)

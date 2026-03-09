@@ -10,7 +10,15 @@ const OnboardingPage = () => {
   const { isOnboarded, loading } = useOnboarding();
   const router = useRouter();
 
+  // Phase 3: Block access to onboarding after completion
   useEffect(() => {
+    const completed = localStorage.getItem("onboarding_complete");
+    
+    if (completed === "true") {
+      router.push("/dashboard");
+      return;
+    }
+    
     if (!loading && isOnboarded) {
       router.push("/dashboard");
     }

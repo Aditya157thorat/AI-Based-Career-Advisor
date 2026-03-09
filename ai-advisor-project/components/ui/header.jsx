@@ -4,29 +4,29 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { usePathname } from "next/navigation";
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Stars,
-  ChevronDown,
-  FileText,
-  GraduationCap,
-  PenBox,
-  Home,
-  Lightbulb,
 } from "lucide-react";
 
 const Header = () => {
   const pathname = usePathname();
+  const router = useRouter();
   const isHome = pathname === "/";
+
+  const scrollToTools = () => {
+    // If we're on the dashboard, scroll to the tools section
+    if (pathname === "/dashboard") {
+      const section = document.getElementById("tools");
+      if (section) {
+        section.scrollIntoView({ behavior: "smooth" });
+      }
+    } else {
+      // If we're not on the dashboard, navigate to dashboard and then scroll
+      router.push("/dashboard#tools");
+    }
+  };
 
   return (
     <header className="fixed top-0 w-full border-b bg-background/80 backdrop-blur-md z-50 supports-[backdrop-filter]:bg-background/60">
@@ -50,44 +50,10 @@ const Header = () => {
               </Button>
             </Link>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button>
-                  <Stars className="h-4 w-4" />
-                  <span className="hidden md:block">Growth Tools</span>
-                  <ChevronDown className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                <DropdownMenuItem>
-                  <Link href={"/resume"} className="flex items-center gap-2">
-                    <FileText className="h-4 w-4" />
-                    <span>Build Resume</span>
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <Link
-                    href={"/cover-letter"}
-                    className="flex items-center gap-2"
-                  >
-                    <PenBox className="h-4 w-4" />
-                    Cover Letter
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <Link href={"/interview"} className="flex items-center gap-2">
-                    <GraduationCap className="h-4 w-4" />
-                    Interview Prep
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <Link href={"/career-match"} className="flex items-center gap-2">
-                    <Lightbulb className="h-4 w-4" />
-                    <span>Career Match</span>
-                  </Link>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Button variant="outline" onClick={scrollToTools}>
+              <Stars className="h-4 w-4" />
+              <span className="hidden md:block">Tools</span>
+            </Button>
           </SignedIn>
           <SignedOut>
             <SignInButton>

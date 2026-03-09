@@ -177,64 +177,6 @@ const HeroSection = () => {
           </motion.div>
         )}
 
-        {/* INFO PANEL - BELOW HERO, CENTER ALIGNED */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.3 }}
-          className="mt-12 max-w-4xl mx-auto text-center"
-        >
-          <div className="space-y-6">
-            <div className="bg-white/5 backdrop-blur-md border border-white/10 rounded-lg p-8">
-              <h3 className="text-2xl font-bold mb-6 text-white">What's Inside?</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="flex items-start gap-3 text-left">
-                  <Briefcase className="text-primary w-6 h-6 flex-shrink-0 mt-1" />
-                  <div>
-                    <strong className="text-white block">Smart Career Profiling</strong>
-                    <span className="text-white/80">Tell us about yourself, and watch AI unlock your hidden potential!</span>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 text-left">
-                  <Target className="text-primary w-6 h-6 flex-shrink-0 mt-1" />
-                  <div>
-                    <strong className="text-white block">Role Explorer</strong>
-                    <span className="text-white/80">Discover 50+ industries and find positions that match your vibe.</span>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 text-left">
-                  <Brain className="text-primary w-6 h-6 flex-shrink-0 mt-1" />
-                  <div>
-                    <strong className="text-white block">AI Career Matching</strong>
-                    <span className="text-white/80">Get personalized recommendations tailored to your skills and dreams.</span>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 text-left">
-                  <FileText className="text-primary w-6 h-6 flex-shrink-0 mt-1" />
-                  <div>
-                    <strong className="text-white block">Resume Builder</strong>
-                    <span className="text-white/80">Craft the perfect resume with AI-powered suggestions.</span>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 text-left">
-                  <Headphones className="text-primary w-6 h-6 flex-shrink-0 mt-1" />
-                  <div>
-                    <strong className="text-white block">Mock Interviews</strong>
-                    <span className="text-white/80">Practice with AI and get real-time feedback to ace your interviews.</span>
-                  </div>
-                </div>
-                <div className="flex items-start gap-3 text-left">
-                  <PenTool className="text-primary w-6 h-6 flex-shrink-0 mt-1" />
-                  <div>
-                    <strong className="text-white block">Cover Letter Magic</strong>
-                    <span className="text-white/80">Generate stunning cover letters in seconds!</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </motion.div>
-
         {/* Subtle spacer for bottom breathing room */}
         <div className="h-6 md:h-8" />
       </div>

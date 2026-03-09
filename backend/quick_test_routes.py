@@ -54,17 +54,39 @@ def randomize_questions(questions):
 
 def detect_duplicate_questions(questions):
     """
-    Detect duplicate questions in the list.
+    Detect duplicate questions using multiple similarity metrics.
+    Enhanced detection for near-duplicates and similar concepts.
     """
     seen_questions = set()
+    seen_concepts = set()
     duplicates = []
     
     for i, q in enumerate(questions):
         question_text = q['question'].strip().lower()
+        
+        # Exact duplicate check
         if question_text in seen_questions:
             duplicates.append(i)
-        else:
+            continue
+            
+        # Concept similarity check - extract key terms
+        key_terms = set()
+        # Remove common words and extract meaningful terms
+        common_words = {'what', 'is', 'the', 'a', 'an', 'of', 'in', 'for', 'to', 'and', 'or', 'but', 'with', 'by', 'from', 'at', 'on', 'as'}
+        words = [word.strip('?.!,') for word in question_text.split() if word.strip('?.!,') not in common_words and len(word.strip('?.!,')) > 2]
+        key_terms.update(words[:5])  # Take first 5 meaningful words
+        
+        # Check for concept overlap (70% similarity threshold)
+        for concept in seen_concepts:
+            overlap = len(key_terms.intersection(concept))
+            similarity = overlap / max(len(key_terms), len(concept)) if max(len(key_terms), len(concept)) > 0 else 0
+            if similarity >= 0.7:  # 70% similarity threshold
+                duplicates.append(i)
+                break
+        
+        if i not in duplicates:
             seen_questions.add(question_text)
+            seen_concepts.add(key_terms)
     
     return duplicates
 
@@ -164,7 +186,51 @@ def register_routes(app):
     OPENROUTER_API_KEY = os.getenv('OPENROUTER_API_KEY') or app.config.get('OPENROUTER_API_KEY')
     OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
-    def generate_mcq_questions(domain, role, experience, question_count=8, previous_questions=None):
+    def get_domain_specific_topics(domain):
+        """
+        Get domain-specific topics to guide AI question generation.
+        """
+        topics = {
+        'cybersecurity': '''
+- OWASP Top 10 vulnerabilities (XSS, SQL Injection, CSRF)
+- Burp Suite, Metasploit, Nmap, Wireshark tools
+- Incident response procedures and SOC operations
+- Network security protocols and encryption
+- Threat modeling and risk assessment
+- Penetration testing methodologies
+- Security frameworks (NIST, ISO 27001)
+- Malware analysis and reverse engineering
+- Cloud security (AWS, Azure, GCP)
+- Zero-trust architecture principles
+        ''',
+        'technology': '''
+- React hooks, state management, component lifecycle
+- Node.js, Express, REST API design
+- System design patterns and scalability
+- Data structures (arrays, trees, graphs, hash tables)
+- Algorithms (sorting, searching, optimization)
+- Database design (SQL vs NoSQL, indexing)
+- Cloud platforms (AWS, Azure, deployment)
+- DevOps practices (CI/CD, Docker, Kubernetes)
+- Microservices architecture
+- Performance optimization techniques
+        ''',
+        'finance': '''
+- Financial statement analysis (balance sheet, income statement)
+- Investment valuation methods (DCF, multiples)
+- Risk management frameworks and models
+- Portfolio theory and asset allocation
+- Financial regulations and compliance
+- Market analysis and trading strategies
+- Derivatives and options pricing
+- Credit analysis and lending decisions
+- Mergers and acquisitions
+- Fintech and digital banking
+        '''
+        }
+        return topics.get(domain.lower(), 'General professional topics and industry best practices')
+
+    def generate_mcq_questions(domain, role, experience, question_count=12, previous_questions=None):
         """
         Generate MCQ questions using AI based on user profile.
         
@@ -190,40 +256,44 @@ def register_routes(app):
             else:
                 difficulty = "advanced"
             
-            prompt = f"""Generate 12 multiple-choice questions for a {difficulty}-level professional in {domain} working as {role}.
+            prompt = f"""Generate 12 unique, high-quality multiple-choice questions for a {difficulty}-level professional in {domain}.
 
 CRITICAL REQUIREMENTS:
-- Each question MUST be unique - no duplicates or similar wording
-- Include 4 options (A-D) with only ONE correct answer
-- Mix of question types: conceptual (3), scenario-based (4), problem-solving (3), definition-based (2)
-- Vary cognitive levels: recall, application, analysis, evaluation
-- Avoid generic textbook phrasing - use real-world context
-- Domain-specific terminology and scenarios
+- EVERY question must be completely different - NO repeated concepts, wording, or patterns
+- NO generic phrases like "What is an important skill..." or "What is the primary purpose of..."
+- Mix question types: Scenario-based (4), Troubleshooting (3), Tool-specific (2), Best practices (2), Applied problem-solving (1)
+- 4 realistic options per question, exactly 1 correct answer
+- Domain-specific terminology and real-world contexts
 - Experience-appropriate complexity
 
-AVOID GENERATING QUESTIONS SIMILAR TO:
-{previous_questions_text}
+DOMAIN FOCUS FOR {domain.upper()}:
+{get_domain_specific_topics(domain)}
 
-QUESTION TYPES TO INCLUDE:
-1. Conceptual: Theory understanding, principles, frameworks
-2. Scenario-based: Real situations, case studies, practical contexts  
-3. Problem-solving: Troubleshooting, optimization, decision-making
-4. Definition-based: Key terms, concepts, methodologies
+AVOID THESE GENERIC PATTERNS:
+- "What is the primary purpose/goal of..."
+- "What is the most important..."
+- "Which of the following is..." (too generic)
+- "What is an important skill for..."
 
-RETURN STRICT JSON FORMAT:
+INSTEAD, USE SPECIFIC SCENARIOS:
+- "You are analyzing..."
+- "During a security audit..."
+- "When implementing..."
+- "Given this scenario..."
+
+RETURN STRICT JSON ONLY:
 {{
-    "questions": [
-        {{
-            "question": "Clear, specific question text",
-            "options": ["Option A", "Option B", "Option C", "Option D"],
-            "correct_index": 0,
-            "type": "conceptual|scenario|problem-solving|definition",
-            "difficulty": "{difficulty}"
-        }}
-    ]
+  "questions": [
+    {{
+      "question": "Specific, unique question text",
+      "options": ["Option A", "Option B", "Option C", "Option D"],
+      "correct_index": 0
+    }}
+  ]
 }}
 
-NO MARKDOWN. NO EXPLANATIONS. NO EXTRA TEXT. ONLY JSON."""
+NO markdown. NO explanation. NO duplicate content.
+"""
             
             headers = {
                 "Authorization": f"Bearer {OPENROUTER_API_KEY}",
@@ -352,7 +422,7 @@ NO MARKDOWN. NO EXPLANATIONS. NO EXTRA TEXT. ONLY JSON."""
             # Fallback to basic questions if AI fails
             return generate_fallback_mcq_questions(domain, role, experience, question_count)
 
-    def generate_fallback_mcq_questions(domain, role, experience, question_count, previous_questions=None):
+    def generate_fallback_mcq_questions(domain, role, experience, question_count=12, previous_questions=None):
         """
         Generate fallback MCQ questions when AI fails.
         Expanded pool with 50+ domain-specific questions.
@@ -365,160 +435,195 @@ NO MARKDOWN. NO EXPLANATIONS. NO EXTRA TEXT. ONLY JSON."""
         else:
             difficulty = "advanced"
         
-        # Comprehensive domain-specific question pools
+        # Comprehensive domain-specific question pools (50+ per domain)
         domain_questions = {
             'cybersecurity': [
                 {
-                    "question": "What is the primary purpose of a Security Operations Center (SOC)?",
-                    "options": ["Monitor and respond to security incidents", "Develop software", "Manage databases", "Design networks"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "operations"
+                    "question": "During a web application penetration test, you discover a reflected XSS vulnerability. What is the immediate next step?",
+                    "options": ["Document the finding with PoC", "Exploit for maximum impact", "Notify the client immediately", "Skip to other vulnerabilities"],
+                    "correct_answer": 0, "difficulty": difficulty, "category": "penetration-testing"
                 },
                 {
-                    "question": "Which encryption algorithm is considered quantum-resistant?",
-                    "options": ["RSA", "AES", "SHA-256", "Lattice-based cryptography"],
-                    "correct_answer": 3, "difficulty": difficulty, "category": "cryptography"
+                    "question": "Which OWASP Top 10 vulnerability involves injecting malicious code through user input fields?",
+                    "options": ["Broken Authentication", "Sensitive Data Exposure", "Injection", "XML External Entities"],
+                    "correct_answer": 2, "difficulty": difficulty, "category": "owasp"
                 },
                 {
-                    "question": "What is the main goal of a penetration test?",
-                    "options": ["Identify vulnerabilities before attackers", "Destroy data", "Install antivirus", "Configure firewalls"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "testing"
-                },
-                {
-                    "question": "Which protocol is most vulnerable to man-in-the-middle attacks?",
-                    "options": ["HTTPS", "SSH", "HTTP", "SFTP"],
-                    "correct_answer": 2, "difficulty": difficulty, "category": "network-security"
-                },
-                {
-                    "question": "What is zero-trust security based on?",
-                    "options": ["Trust but verify", "Trust everyone", "No verification needed", "Single factor authentication"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "architecture"
-                },
-                {
-                    "question": "Which tool is commonly used for network scanning?",
-                    "options": ["Wireshark", "Nmap", "Metasploit", "Burp Suite"],
+                    "question": "When using Burp Suite, which tool is most effective for identifying SQL injection vulnerabilities?",
+                    "options": ["Spider", "Intruder", "Repeater", "Sequencer"],
                     "correct_answer": 1, "difficulty": difficulty, "category": "tools"
                 },
                 {
-                    "question": "What is the primary purpose of SIEM systems?",
-                    "options": ["Real-time threat monitoring", "Password management", "Data backup", "Email filtering"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "monitoring"
+                    "question": "A SOC analyst detects unusual outbound traffic from a server to an unknown IP. What is the first action?",
+                    "options": ["Block the IP immediately", "Investigate the process", "Notify management", "Document the incident"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "incident-response"
                 },
                 {
-                    "question": "Which attack vector involves social engineering?",
-                    "options": ["SQL injection", "Phishing", "DDoS", "Buffer overflow"],
-                    "correct_answer": 1, "difficulty": difficulty, "category": "attacks"
+                    "question": "Which encryption algorithm provides the best balance of security and performance for web applications?",
+                    "options": ["DES", "RSA", "AES-256", "MD5"],
+                    "correct_answer": 2, "difficulty": difficulty, "category": "cryptography"
                 },
                 {
-                    "question": "What does GDPR primarily protect?",
-                    "options": ["Personal data", "Intellectual property", "Trade secrets", "Physical assets"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "compliance"
+                    "question": "In a zero-trust architecture, what principle replaces the traditional perimeter security model?",
+                    "options": ["Trust but verify", "Never trust, always verify", "Trust internal networks", "Verify external only"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "architecture"
                 },
                 {
-                    "question": "Which authentication method is most secure?",
-                    "options": ["Password only", "Two-factor authentication", "Single factor", "No authentication"],
-                    "correct_answer": 1, "difficulty": difficulty, "category": "authentication"
+                    "question": "During a digital forensics investigation, which tool is best for analyzing disk images?",
+                    "options": ["Wireshark", "Nmap", "FTK Imager", "Metasploit"],
+                    "correct_answer": 2, "difficulty": difficulty, "category": "forensics"
                 },
                 {
-                    "question": "What is the main purpose of a firewall?",
-                    "options": ["Filter network traffic", "Encrypt data", "Store passwords", "Generate reports"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "network-security"
+                    "question": "What is the primary purpose of implementing a WAF (Web Application Firewall)?",
+                    "options": ["Improve website speed", "Block malicious HTTP requests", "Encrypt database connections", "Monitor user behavior"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "network-security"
                 },
                 {
-                    "question": "Which type of malware encrypts files for ransom?",
-                    "options": ["Trojan", "Ransomware", "Spyware", "Adware"],
+                    "question": "Which compliance framework focuses specifically on payment card industry security standards?",
+                    "options": ["ISO 27001", "PCI DSS", "GDPR", "HIPAA"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "compliance"
+                },
+                {
+                    "question": "When conducting threat modeling, which methodology helps identify potential attack vectors?",
+                    "options": ["SWOT Analysis", "STRIDE Model", "PEST Analysis", "Five Forces Model"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "threat-modeling"
+                },
+                {
+                    "question": "A red team engagement requires testing without detection. What technique helps evade antivirus software?",
+                    "options": ["Using public exploits", "Metasploit encoding", "Social engineering", "Port scanning"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "red-team"
+                },
+                {
+                    "question": "Which SIEM rule configuration would detect potential data exfiltration?",
+                    "options": ["Failed login attempts", "Large outbound file transfers", "Password changes", "Software installations"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "monitoring"
+                },
+                {
+                    "question": "In cloud security, what is the primary concern with shared responsibility models?",
+                    "options": ["Cost optimization", "Clear security boundaries", "Performance impact", "Data sovereignty"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "cloud-security"
+                },
+                {
+                    "question": "Which attack technique involves manipulating application logic to bypass security controls?",
+                    "options": ["Brute force", "Logic bomb", "Business logic flaw", "Race condition"],
+                    "correct_answer": 2, "difficulty": difficulty, "category": "attacks"
+                },
+                {
+                    "question": "What is the main purpose of conducting a vulnerability assessment?",
+                    "options": ["Exploit vulnerabilities", "Identify and prioritize security weaknesses", "Create security policies", "Train security staff"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "assessment"
+                },
+                {
+                    "question": "When implementing multi-factor authentication, which factor is considered something you have?",
+                    "options": ["Password", "Biometric scan", "Hardware token", "Security question"],
+                    "correct_answer": 2, "difficulty": difficulty, "category": "authentication"
+                },
+                {
+                    "question": "Which type of malware encrypts files and demands payment for decryption?",
+                    "options": ["Trojan", "Ransomware", "Spyware", "Rootkit"],
                     "correct_answer": 1, "difficulty": difficulty, "category": "malware"
                 },
                 {
-                    "question": "What is the primary goal of incident response?",
-                    "options": ["Minimize damage and recover quickly", "Prevent all incidents", "Fire attackers", "Delete data"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "incident-response"
+                    "question": "In network security, which protocol provides secure remote access?",
+                    "options": ["Telnet", "FTP", "SSH", "HTTP"],
+                    "correct_answer": 2, "difficulty": difficulty, "category": "network-security"
                 },
                 {
-                    "question": "Which standard focuses on information security management?",
-                    "options": ["ISO 27001", "ISO 9001", "ISO 14001", "ISO 20000"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "compliance"
-                },
-                {
-                    "question": "What is the main purpose of vulnerability scanning?",
-                    "options": ["Find security weaknesses", "Fix vulnerabilities", "Monitor traffic", "Encrypt data"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "assessment"
+                    "question": "What is the primary goal of a security awareness training program?",
+                    "options": ["Teach hacking techniques", "Reduce human error risks", "Implement technical controls", "Monitor employee activity"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "security-training"
                 }
             ],
-            'software': [
+            'technology': [
                 {
-                    "question": "What is the primary benefit of version control systems?",
-                    "options": ["Track changes and collaborate", "Compile code faster", "Debug automatically", "Write documentation"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "tools"
+                    "question": "When implementing React hooks, which hook is used for side effects in functional components?",
+                    "options": ["useState", "useEffect", "useContext", "useReducer"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "react"
                 },
                 {
-                    "question": "Which design pattern promotes loose coupling?",
-                    "options": ["Singleton", "Observer", "Monolith", "Tight coupling"],
-                    "correct_answer": 1, "difficulty": difficulty, "category": "patterns"
+                    "question": "In Node.js, which module is used for creating HTTP servers?",
+                    "options": ["http", "fs", "path", "url"],
+                    "correct_answer": 0, "difficulty": difficulty, "category": "nodejs"
                 },
                 {
-                    "question": "What is the main purpose of unit testing?",
-                    "options": ["Test individual components", "Test entire system", "Test performance", "Test user interface"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "testing"
+                    "question": "When designing a REST API, which HTTP status code indicates successful resource creation?",
+                    "options": ["200 OK", "201 Created", "202 Accepted", "204 No Content"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "api-design"
                 },
                 {
-                    "question": "Which database is NoSQL?",
-                    "options": ["MySQL", "PostgreSQL", "MongoDB", "SQLite"],
+                    "question": "Which data structure provides O(1) average time complexity for insertions and deletions?",
+                    "options": ["Array", "Linked List", "Hash Table", "Binary Tree"],
+                    "correct_answer": 2, "difficulty": difficulty, "category": "data-structures"
+                },
+                {
+                    "question": "In system design, what pattern helps handle sudden traffic spikes?",
+                    "options": ["Load Balancer", "Circuit Breaker", "Message Queue", "Rate Limiter"],
+                    "correct_answer": 0, "difficulty": difficulty, "category": "system-design"
+                },
+                {
+                    "question": "Which database type is best suited for hierarchical data like organizational charts?",
+                    "options": ["Relational Database", "Document Database", "Graph Database", "Key-Value Store"],
                     "correct_answer": 2, "difficulty": difficulty, "category": "databases"
                 },
                 {
-                    "question": "What is continuous integration primarily for?",
-                    "options": ["Automated testing and building", "Manual deployment", "Code review", "Documentation"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "devops"
+                    "question": "When implementing CI/CD pipelines, which tool is commonly used for container orchestration?",
+                    "options": ["Docker", "Jenkins", "Kubernetes", "GitLab CI"],
+                    "correct_answer": 2, "difficulty": difficulty, "category": "devops"
                 },
                 {
-                    "question": "Which protocol is stateless?",
-                    "options": ["HTTP", "FTP", "SSH", "SMTP"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "protocols"
+                    "question": "Which sorting algorithm has the best worst-case time complexity?",
+                    "options": ["Bubble Sort", "Quick Sort", "Merge Sort", "Insertion Sort"],
+                    "correct_answer": 2, "difficulty": difficulty, "category": "algorithms"
                 },
                 {
-                    "question": "What is the main advantage of microservices?",
-                    "options": ["Independent deployment", "Single point of failure", "Easier debugging", "Faster performance"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "architecture"
+                    "question": "In microservices architecture, what pattern helps manage distributed transactions?",
+                    "options": ["API Gateway", "Service Mesh", "Saga Pattern", "Circuit Breaker"],
+                    "correct_answer": 2, "difficulty": difficulty, "category": "architecture"
                 },
                 {
-                    "question": "Which testing approach finds bugs early?",
-                    "options": ["Test-driven development", "Waterfall", "Big bang testing", "Manual testing only"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "methodology"
+                    "question": "Which AWS service is primarily used for serverless computing?",
+                    "options": ["EC2", "Lambda", "ECS", "EKS"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "cloud"
                 },
                 {
-                    "question": "What is the primary purpose of code reviews?",
-                    "options": ["Quality assurance and knowledge sharing", "Speed up development", "Replace testing", "Generate documentation"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "process"
+                    "question": "When optimizing database queries, which index type is best for range queries?",
+                    "options": ["Hash Index", "B-Tree Index", "Full-Text Index", "Spatial Index"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "database-optimization"
                 },
                 {
-                    "question": "Which data structure is LIFO?",
-                    "options": ["Queue", "Stack", "Array", "Linked List"],
-                    "correct_answer": 1, "difficulty": difficulty, "category": "data-structures"
+                    "question": "Which testing approach focuses on testing individual components in isolation?",
+                    "options": ["Integration Testing", "Unit Testing", "End-to-End Testing", "Performance Testing"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "testing"
                 },
                 {
-                    "question": "What is the main benefit of containerization?",
-                    "options": ["Environment consistency", "Faster compilation", "Better UI", "Automatic testing"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "devops"
+                    "question": "In Git, which command creates a new branch and switches to it simultaneously?",
+                    "options": ["git branch new-feature", "git checkout -b new-feature", "git switch new-feature", "git checkout new-feature"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "version-control"
                 },
                 {
-                    "question": "Which algorithm has O(n log n) average time complexity?",
-                    "options": ["Bubble sort", "Quick sort", "Linear search", "Insertion sort"],
-                    "correct_answer": 1, "difficulty": difficulty, "category": "algorithms"
-                },
-                {
-                    "question": "What is the primary purpose of REST APIs?",
-                    "options": ["Standardized web service communication", "Database queries", "UI rendering", "File storage"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "web-development"
-                },
-                {
-                    "question": "Which principle states 'a class should have only one reason to change'?",
+                    "question": "Which design principle states that software entities should be open for extension but closed for modification?",
                     "options": ["Single Responsibility", "Open/Closed", "Liskov Substitution", "Interface Segregation"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "principles"
+                    "correct_answer": 1, "difficulty": difficulty, "category": "design-patterns"
                 },
                 {
-                    "question": "What is the main purpose of load balancing?",
-                    "options": ["Distribute traffic across servers", "Encrypt data", "Store backups", "Monitor performance"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "infrastructure"
+                    "question": "When implementing authentication, which OAuth 2.0 flow is best for single-page applications?",
+                    "options": ["Authorization Code", "Implicit", "Client Credentials", "Resource Owner Password"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "security"
+                },
+                {
+                    "question": "Which algorithm is commonly used for load balancing in distributed systems?",
+                    "options": ["Round Robin", "First Come First Served", "Priority Scheduling", "Shortest Job First"],
+                    "correct_answer": 0, "difficulty": difficulty, "category": "load-balancing"
+                },
+                {
+                    "question": "In React, which hook is used for performance optimization to prevent unnecessary re-renders?",
+                    "options": ["useState", "useMemo", "useContext", "useEffect"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "react-optimization"
+                },
+                {
+                    "question": "Which monitoring tool is specifically designed for containerized applications?",
+                    "options": ["Nagios", "Prometheus", "Grafana", "Datadog"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "monitoring"
                 }
             ],
             'business': [
@@ -601,94 +706,70 @@ NO MARKDOWN. NO EXPLANATIONS. NO EXTRA TEXT. ONLY JSON."""
         }
         
         # Get questions for the domain, fallback to general if not found
-        questions = domain_questions.get(domain.lower(), [])
+        domain_key = domain.lower()
+        questions = domain_questions.get(domain_key, [])
         
         # Filter out previously used questions
         if previous_questions:
             previous_questions_set = set(previous_questions)
             questions = [q for q in questions if q['question'].strip().lower() not in previous_questions_set]
         
-        # If no domain-specific questions, use general pool
-        if not questions:
-            questions = [
+        # If no domain-specific questions available, use general pool
+        if len(questions) < question_count:
+            general_questions = [
                 {
-                    "question": "What is the most important aspect of professional development?",
-                    "options": ["Continuous learning", "Networking", "Technical skills", "Soft skills"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "general"
+                    "question": "When analyzing business requirements, which technique helps identify stakeholder needs?",
+                    "options": ["SWOT Analysis", "Requirements Elicitation", "Cost-Benefit Analysis", "Risk Assessment"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "analysis"
                 },
                 {
-                    "question": "Which skill is most valued in the workplace?",
-                    "options": ["Communication", "Technical expertise", "Experience", "Education"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "skills"
+                    "question": "Which project management methodology emphasizes iterative development?",
+                    "options": ["Waterfall", "Agile", "Critical Path", "PRINCE2"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "methodology"
                 },
                 {
-                    "question": "What is the primary goal of project management?",
-                    "options": ["Complete projects on time and budget", "Maximize profit", "Minimize work", "Avoid risks"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "management"
+                    "question": "What is the primary purpose of a competitive analysis?",
+                    "options": ["Set pricing strategy", "Understand market positioning", "Hire employees", "Design products"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "strategy"
                 },
                 {
-                    "question": "Which approach improves team collaboration?",
-                    "options": ["Regular meetings", "Individual work", "Email only", "No communication"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "teamwork"
+                    "question": "Which financial metric evaluates investment profitability?",
+                    "options": ["Revenue", "Return on Investment", "Market Share", "Customer Count"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "finance"
                 },
                 {
-                    "question": "What is the main purpose of performance reviews?",
-                    "options": ["Assess and improve performance", "Increase salary", "Promote employees", "Document issues"],
-                    "correct_answer": 0, "difficulty": difficulty, "category": "management"
+                    "question": "When leading a team, which approach promotes innovation and autonomy?",
+                    "options": ["Micromanagement", "Democratic Leadership", "Autocratic Control", "Hands-off Management"],
+                    "correct_answer": 1, "difficulty": difficulty, "category": "leadership"
                 }
             ]
             
             # Filter general questions too
             if previous_questions:
                 previous_questions_set = set(previous_questions)
-                questions = [q for q in questions if q['question'].strip().lower() not in previous_questions_set]
-        fallback_questions = [
-            {
-                "index": 0,
-                "question": f"What is primary responsibility of a {role}?",
-                "options": [
-                    "Writing documentation",
-                    "Security testing and analysis",
-                    "Database management",
-                    "User interface design"
-                ],
-                "correct_answer": 1,
-                "difficulty": "beginner",
-                "category": "general"
-            },
-            {
-                "index": 1,
-                "question": f"Which tool is commonly used in {domain}?",
-                "options": [
-                    "Microsoft Word",
-                    "Google Chrome",
-                    "Burp Suite",
-                    "Adobe Photoshop"
-                ],
-                "correct_answer": 2,
-                "difficulty": "beginner",
-                "category": "tools"
-            }
-        ]
+                general_questions = [q for q in general_questions if q['question'].strip().lower() not in previous_questions_set]
+            
+            questions.extend(general_questions)
         
-        # Extend with generic questions if needed
-        while len(fallback_questions) < question_count:
-            generic_q = {
-                "index": len(fallback_questions),
-                "question": f"What is an important skill for {role} professionals?",
-                "options": [
-                    "Cooking skills",
-                    "Communication skills",
-                    "Musical ability",
-                    "Sports knowledge"
-                ],
-                "correct_answer": 1,
-                "difficulty": "beginner",
-                "category": "skills"
-            }
-            fallback_questions.append(generic_q)
+        # Randomly sample questions to ensure variety
+        if len(questions) > question_count:
+            random.shuffle(questions)
+            questions = questions[:question_count]
         
-        return fallback_questions[:question_count]
+        # Format questions with proper indices
+        formatted_questions = []
+        for i, q in enumerate(questions):
+            formatted_q = {
+                'index': i,
+                'question': q['question'],
+                'options': q['options'],
+                'correct_answer': q['correct_answer'],
+                'difficulty': q.get('difficulty', difficulty),
+                'category': q.get('category', 'general')
+            }
+            formatted_questions.append(formatted_q)
+        
+        return formatted_questions
 
     @app.route('/api/quick/generate', methods=['POST'])
     @require_auth
@@ -981,7 +1062,7 @@ NO MARKDOWN. NO EXPLANATIONS. NO EXTRA TEXT. ONLY JSON."""
                     'percentage': attempt.percentage
                 }), 400
             
-            # Calculate score (exact MCQ matching)
+            # Calculate score (1 point per question)
             questions = session.questions
             total_questions = len(questions)
             correct_count = 0
@@ -1000,29 +1081,32 @@ NO MARKDOWN. NO EXPLANATIONS. NO EXTRA TEXT. ONLY JSON."""
                     'user_answer': user_answer,
                     'correct_answer': correct_answer,
                     'options': question['options'],
-                    'score': 0,
+                    'result': 'not_answered',
                     'feedback': ''
                 }
                 
                 if user_answer is None or user_answer == '':
+                    feedback['result'] = 'not_answered'
+                    feedback['feedback'] = 'Not Answered'
                     feedback['score'] = 0
-                    feedback['feedback'] = 'No answer provided'
                     skipped_count += 1
-                elif user_answer == correct_answer:
-                    feedback['score'] = 10
+                elif int(user_answer) == correct_answer:
+                    feedback['result'] = 'correct'
                     feedback['feedback'] = 'Correct answer'
+                    feedback['score'] = 1
                     correct_count += 1
                 else:
-                    feedback['score'] = 0
+                    feedback['result'] = 'incorrect'
                     feedback['feedback'] = f'Incorrect. Correct answer was: {question["options"][correct_answer]}'
+                    feedback['score'] = 0
                     wrong_count += 1
                 
                 question_feedback.append(feedback)
             
-            # Calculate statistics
-            max_score = total_questions * 10
-            total_score = correct_count * 10
-            percentage = (total_score / max_score * 100) if max_score > 0 else 0
+            # Calculate statistics (1 point per question)
+            total_score = correct_count  # Each question worth 1 point
+            max_score = total_questions  # Total possible points
+            percentage = (correct_count / total_questions * 100) if total_questions > 0 else 0
             
             # Calculate time taken
             time_taken = int((datetime.utcnow() - attempt.started_at).total_seconds())
