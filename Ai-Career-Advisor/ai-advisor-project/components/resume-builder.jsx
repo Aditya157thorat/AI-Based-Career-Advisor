@@ -210,97 +210,61 @@ export default function ResumeBuilder() {
     }
   };
 
-  const handlePrint = async () => {
-    console.log("Download Resume button clicked");
+  const handleDownloadResume = () => {
+    console.log("Download Resume button clicked - using clean print window");
     
-    if (!resumeData) {
-      console.error("Resume data not found");
-      toast.error("Resume data not found");
+    const resume = document.getElementById("resume-export");
+
+    if (!resume) {
+      console.error("Resume element not found");
+      toast.error("Resume element not found");
       return;
     }
 
-    console.log("Resume data found:", resumeData);
+    // Open a clean window with only resume HTML
+    const printWindow = window.open("", "_blank");
 
-    try {
-      // Show loading toast
-      toast.loading("Generating PDF...");
-      console.log("Starting PDF generation...");
-      
-      // Dynamically import html2pdf to avoid SSR issues
-      const html2pdf = (await import("html2pdf.js")).default;
-      console.log("html2pdf library loaded");
-      
-      // Get the resume export container
-      const element = document.getElementById("resume-export");
-      console.log("Export element found:", element);
-      
-      if (!element) {
-        console.error("Resume export container not found");
-        toast.error("Resume export container not found");
-        return;
-      }
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>Resume</title>
+          <style>
+            body {
+              font-family: Arial, sans-serif;
+              margin: 40px;
+              background: white;
+              color: black;
+            }
 
-      // Verify DOM colors before export
-      const computedStyle = window.getComputedStyle(element);
-      console.log("Container computed color:", computedStyle.color);
-      console.log("Container computed background:", computedStyle.backgroundColor);
-      
-      // Check first few child elements
-      const firstChild = element.querySelector('h1');
-      if (firstChild) {
-        const childStyle = window.getComputedStyle(firstChild);
-        console.log("H1 computed color:", childStyle.color);
-        console.log("H1 computed background:", childStyle.backgroundColor);
-      }
-      
-      // Configure PDF options
-      const options = {
-        margin: 0,
-        filename: "resume.pdf",
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          logging: false,
-          backgroundColor: "#ffffff",
-          // Force safe color parsing
-          ignoreElements: (element) => {
-            // Skip elements that might contain problematic CSS
-            return false;
-          },
-          // Ensure clean color extraction
-          onclone: function(clonedDoc) {
-            // Force all computed colors to be safe
-            const allElements = clonedDoc.querySelectorAll('*');
-            allElements.forEach(el => {
-              const computedStyle = window.getComputedStyle(el);
-              const color = computedStyle.color;
-              const bgColor = computedStyle.backgroundColor;
-              
-              // Force black text and white backgrounds
-              el.style.color = '#000000';
-              el.style.backgroundColor = '#ffffff';
-            });
-          }
-        },
-        jsPDF: {
-          unit: "pt",
-          format: "a4",
-          orientation: "portrait"
-        }
-      };
-      
-      console.log("PDF options configured:", options);
-      
-      // Generate and download PDF
-      await html2pdf().set(options).from(element).save();
-      
-      console.log("PDF generated successfully");
-      toast.success("Resume downloaded successfully!");
-      
-    } catch (error) {
-      console.error("Resume export failed:", error);
-      toast.error("Failed to generate PDF. Please try again.");
-    }
+            img {
+              max-width: 100px;
+              border-radius: 50%;
+            }
+
+            h1, h2, h3 {
+              margin-bottom: 8px;
+            }
+
+            p {
+              margin: 4px 0;
+            }
+
+            @page {
+              size: A4;
+              margin: 20mm;
+            }
+          </style>
+        </head>
+        <body>
+          ${resume.innerHTML}
+        </body>
+      </html>
+    `);
+
+    printWindow.document.close();
+
+    printWindow.focus();
+    printWindow.print();
   };
 
   return (
@@ -309,7 +273,7 @@ export default function ResumeBuilder() {
       <div className="space-y-6 overflow-visible h-auto print:hidden">
         <div className="flex items-center justify-between">
           <h2 className="text-2xl font-bold gradient-title">Resume Builder</h2>
-          <Button variant="outline" onClick={handlePrint}>
+          <Button variant="outline" onClick={handleDownloadResume}>
             <Download className="mr-2 h-4 w-4" /> Download PDF
           </Button>
         </div>
@@ -593,7 +557,7 @@ export default function ResumeBuilder() {
                     />
                   </div>
                 ))}
-                {resumeData.projects.length === 0 && <p className="text-muted-foreground text-center">No projects added yet.</p>}
+                {resumeData.projects.length === 0 && <p className="text-black text-center">No projects added yet.</p>}
               </CardContent>
             </Card>
           </TabsContent>
@@ -602,13 +566,14 @@ export default function ResumeBuilder() {
       </div>
 
       {/* Preview Section - A4 Ratio - Print Friendly */}
-      <div className="bg-muted/30 p-8 rounded-lg border overflow-visible h-auto">
-        <div id="resume-export" className="bg-white text-black p-12 shadow-lg min-h-[29.7cm] w-full max-w-[21cm] mx-auto space-y-6" style={{ 
-          background: '#ffffff', 
-          color: '#000000',
-          pageBreakInside: 'avoid',
+      <div className="resume-preview-wrapper flex justify-center py-10">
+        <div id="resume-export" className="bg-white text-black shadow-lg space-y-6" style={{
           width: '794px',
-          padding: '40px'
+          minHeight: '1123px',
+          background: '#ffffff',
+          padding: '40px',
+          margin: '0 auto',
+          pageBreakInside: 'avoid'
         }}>
           {/* Header */}
           <div className="resume-section border-b pb-4" style={{ pageBreakInside: 'avoid' }}>

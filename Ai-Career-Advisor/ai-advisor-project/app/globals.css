@@ -208,7 +208,7 @@
     display: none !important;
   }
 
-  /* Resume export container styles */
+  /* Export-safe resume container - prevent modern color functions */
   #resume-export {
     background: #ffffff !important;
     color: #000000 !important;
@@ -220,23 +220,31 @@
     border-radius: 0 !important;
     page-break-inside: avoid !important;
     width: 794px !important;
-    /* Force safe colors - override all modern color functions */
+    
+    /* Force safe colors - override ALL modern color functions */
     --tw-bg-opacity: 1 !important;
     --tw-text-opacity: 1 !important;
     --tw-border-opacity: 1 !important;
+    
+    /* Prevent any color-mix() or oklch() functions */
+    color-scheme: light !important;
   }
 
-  /* Override all nested colors */
+  /* Override ALL nested colors with safe values */
   #resume-export * {
     color: #000000 !important;
     background-color: transparent !important;
-    border-color: #000000 !important;
+    border-color: #cccccc !important;
+    text-decoration-color: #000000 !important;
+    outline-color: #000000 !important;
+    
     /* Force safe text colors */
     --tw-text-opacity: 1 !important;
     --tw-bg-opacity: 0 !important;
+    --tw-border-opacity: 1 !important;
   }
 
-  /* Ensure specific elements have correct colors */
+  /* Force specific elements to use safe colors */
   #resume-export h1,
   #resume-export h2,
   #resume-export h3,
@@ -246,11 +254,13 @@
     color: #000000 !important;
     background-color: transparent !important;
     border-color: #000000 !important;
+    text-shadow: none !important;
   }
 
   #resume-export p,
   #resume-export span,
-  #resume-export div {
+  #resume-export div,
+  #resume-export section {
     color: #000000 !important;
     background-color: transparent !important;
   }
@@ -258,23 +268,24 @@
   #resume-export a {
     color: #000000 !important;
     background-color: transparent !important;
+    text-decoration: underline !important;
   }
 
   #resume-export img {
     border-color: #d1d5db !important;
+    background-color: transparent !important;
   }
 
-  /* Resume sections */
-  .resume-section {
-    page-break-inside: avoid !important;
-  }
-
-  /* Profile photo styling */
+  /* Profile photo styling - export safe */
   .resume-photo {
     width: 80px !important;
     height: 80px !important;
     object-fit: cover !important;
     border-radius: 50% !important;
+    border-color: #d1d5db !important;
+    background-color: transparent !important;
+    /* Prevent any modern color functions on borders */
+    border: 2px solid #d1d5db !important;
   }
 
   /* Remove page margins and URL */
@@ -316,4 +327,84 @@
   .text-sm {
     font-size: 0.9rem !important;
   }
+}
+
+/* PDF Export Mode - Safe color styles for html2pdf */
+.pdf-export-mode,
+.pdf-export-mode * {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+  border-color: #cccccc !important;
+  box-shadow: none !important;
+  text-decoration-color: #000000 !important;
+  outline-color: #000000 !important;
+  
+  /* Force override of modern color functions */
+  --tw-text-opacity: 1 !important;
+  --tw-bg-opacity: 1 !important;
+  --tw-border-opacity: 1 !important;
+  
+  /* Prevent any color-mix() or oklch() functions */
+  color-scheme: light !important;
+}
+
+/* Specific resume export container styles */
+#resume-export {
+  background: #ffffff !important;
+  color: #000000 !important;
+}
+
+#resume-export * {
+  color: #000000 !important;
+  border-color: #cccccc !important;
+}
+
+/* Print styles for resume export */
+@media print {
+  /* Hide all website elements except resume */
+  nav,
+  header,
+  footer,
+  button,
+  .editor-panel,
+  .resume-builder-controls,
+  .grid,
+  .container,
+  .space-y-6,
+  .gap-10,
+  .pt-\[100px\],
+  .pb-\[80px\],
+  .min-h-screen,
+  .items-start,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Hide body content and show only resume */
+  body > *:not(#resume-export):not(#resume-export *) {
+    display: none !important;
+  }
+
+  /* Show resume content */
+  #resume-export,
+  #resume-export * {
+    display: block !important;
+    visibility: visible !important;
+  }
+
+  /* Position resume correctly */
+  #resume-export {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: white !important;
+    color: black !important;
+    padding: 40px;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 20mm;
 }

@@ -75,9 +75,9 @@ def generate_cover_letter(job_title, company_name, job_description, user_name="A
         print(f"[Cover Letter Generator] Unexpected validation error: {str(e)}")
         return get_error_fallback_cover_letter("Input validation failed")
     
-    if not OPENROUTER_API_KEY:
-        print("DEBUG: No API key found, using fallback")
-        return get_fallback_cover_letter(job_title, company_name, job_description)
+    if not OPENROUTER_API_KEY or OPENROUTER_API_KEY == "YOUR_VALID_OPENROUTER_API_KEY_HERE":
+        print("DEBUG: No valid API key found, using fallback. Please set OPENROUTER_API_KEY in .env file")
+        return get_error_fallback_cover_letter("OpenRouter API key not configured. Please add a valid API key to your .env file.")
     
     try:
         print("[Cover Letter Generator] Attempting OpenRouter API call...")
@@ -194,7 +194,7 @@ Sincerely,
             return content.strip()
             
         elif response.status_code == 401:
-            raise ValueError("Invalid OpenRouter API key")
+            raise ValueError("Invalid OpenRouter API key. Please check your API key at https://openrouter.ai/keys")
         elif response.status_code == 402:
             raise ValueError("Insufficient API credits")
         elif response.status_code == 429:

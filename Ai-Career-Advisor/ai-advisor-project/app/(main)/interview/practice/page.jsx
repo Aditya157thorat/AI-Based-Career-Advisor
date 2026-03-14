@@ -18,64 +18,166 @@ export default function InterviewPage() {
   const { profile } = useProfile();
   
   const [sessionData, setSessionData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false); // Start with false
   const [error, setError] = useState(null);
-  const [currentQuestion, setCurrentQuestion] = useState(0);
-  const [answers, setAnswers] = useState({});
+  const [currentRound, setCurrentRound] = useState('hr'); // Track current round
+  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0); // Track question within round
+  const [answers, setAnswers] = useState({}); // Store answers by round and question
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [results, setResults] = useState(null);
   const [history, setHistory] = useState([]);
   const [showHistory, setShowHistory] = useState(false);
+  const [debugMode, setDebugMode] = useState(false); // Debug mode
 
-  // Check profile and generate interview
-  useEffect(() => {
-    const generateInterview = async () => {
-      try {
-        const token = await getToken();
-        if (!token) {
-          router.push("/sign-in");
-          return;
-        }
+  // Interview rounds structure
+  const interviewRounds = sessionData?.rounds || {
+    hr: [],
+    technical: [],
+    scenario: []
+  };
 
-        if (!profile || !profile.onboarded) {
-          setError("Please complete onboarding first");
-          setLoading(false);
-          return;
-        }
+  // Get current question
+  const getCurrentQuestion = () => {
+    const roundQuestions = interviewRounds[currentRound] || [];
+    return roundQuestions[currentQuestionIndex] || null;
+  };
 
-        // Generate interview
-        const response = await fetch("/api/interview/generate", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-        });
+  // Calculate progress
+  const calculateProgress = () => {
+    const totalQuestions = Object.values(interviewRounds).reduce((sum, questions) => sum + questions.length, 0);
+    const answeredQuestions = Object.keys(answers).length;
+    return totalQuestions > 0 ? (answeredQuestions / totalQuestions) * 100 : 0;
+  };
 
-        if (response.ok) {
-          const data = await response.json();
-          setSessionData(data);
-          
-          // Initialize answers object
-          const initialAnswers = {};
-          data.questions.forEach((_, index) => {
-            initialAnswers[index] = "";
-          });
-          setAnswers(initialAnswers);
-        } else {
-          const errorData = await response.text();
-          throw new Error(`Failed to generate interview (${response.status}): ${errorData}`);
-        }
-      } catch (err) {
-        console.error("Error generating interview:", err);
-        setError(err.message);
-      } finally {
-        setLoading(false);
+  // Navigation functions
+  const nextQuestion = () => {
+    const roundQuestions = interviewRounds[currentRound] || [];
+    if (currentQuestionIndex < roundQuestions.length - 1) {
+      setCurrentQuestionIndex(currentQuestionIndex + 1);
+    } else {
+      // Move to next round
+      const rounds = ['hr', 'technical', 'scenario'];
+      const currentRoundIndex = rounds.indexOf(currentRound);
+      if (currentRoundIndex < rounds.length - 1) {
+        setCurrentRound(rounds[currentRoundIndex + 1]);
+        setCurrentQuestionIndex(0);
       }
-    };
+    }
+  };
 
-    generateInterview();
-  }, [getToken, profile, router]);
+  const previousQuestion = () => {
+    if (currentQuestionIndex > 0) {
+      setCurrentQuestionIndex(currentQuestionIndex - 1);
+    } else {
+      // Move to previous round
+      const rounds = ['hr', 'technical', 'scenario'];
+      const currentRoundIndex = rounds.indexOf(currentRound);
+      if (currentRoundIndex > 0) {
+        setCurrentRound(rounds[currentRoundIndex - 1]);
+        const previousRoundQuestions = interviewRounds[rounds[currentRoundIndex - 1]] || [];
+        setCurrentQuestionIndex(previousRoundQuestions.length - 1);
+      }
+    }
+  };
+
+  // Handle answer changes
+  const handleAnswerChange = (value) => {
+    const key = `${currentRound}_${currentQuestionIndex}`;
+    setAnswers(prev => ({
+      ...prev,
+      [key]: value
+    }));
+  };
+
+  // Debug logging
+  useEffect(() => {
+    console.log("🔍 Interview Practice Page State:", {
+      loading,
+      error,
+      sessionData: !!sessionData,
+      profile: !!profile,
+      onboarded: profile?.onboarded
+    });
+  }, [loading, error, sessionData, profile]);
+
+  // Function to generate interview questions
+  const generateInterview = async () => {
+    if (loading || isSubmitting) return; // Prevent multiple calls
+    
+    try {
+      setLoading(true);
+      setError(null);
+      
+      const token = await getToken();
+      if (!token) {
+        router.push("/sign-in");
+        return;
+      }
+
+      if (!profile || !profile.onboarded) {
+        setError("Please complete onboarding first");
+        return;
+      }
+
+      console.log("🚀 Starting interview generation...");
+      
+      // Add timeout protection
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+      
+      const response = await fetch("/api/interview/generate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
+        },
+        signal: controller.signal
+      });
+      
+      clearTimeout(timeoutId); // Clear timeout if request completes
+
+      console.log("📡 API response status:", response.status);
+
+      if (response.ok) {
+        const data = await response.json();
+        console.log("✅ API response data:", data);
+        console.log("📝 Interview rounds received:", data.rounds);
+        
+        setSessionData(data);
+        
+        // Initialize answers object for all rounds
+        const initialAnswers = {};
+        Object.entries(data.rounds || {}).forEach(([roundName, questions]) => {
+          questions.forEach((_, index) => {
+            initialAnswers[`${roundName}_${index}`] = "";
+          });
+        });
+        setAnswers(initialAnswers);
+        
+        // Reset to first round and question
+        setCurrentRound('hr');
+        setCurrentQuestionIndex(0);
+        
+        console.log("🎯 Interview session created successfully");
+      } else {
+        const errorData = await response.text();
+        console.error("❌ API error:", errorData);
+        throw new Error(`Failed to generate interview (${response.status}): ${errorData}`);
+      }
+    } catch (err) {
+      console.error("❌ Error generating interview:", err);
+      
+      // Handle timeout specifically
+      if (err.name === 'AbortError') {
+        setError("Interview generation timed out. Please try again.");
+      } else {
+        setError(err.message || "Failed to generate interview");
+      }
+    } finally {
+      setLoading(false);
+      console.log("🏁 Loading state reset to false");
+    }
+  };
 
   // Fetch interview history
   useEffect(() => {
@@ -102,13 +204,6 @@ export default function InterviewPage() {
     fetchHistory();
   }, [getToken]);
 
-  const handleAnswerChange = (questionIndex, value) => {
-    setAnswers(prev => ({
-      ...prev,
-      [questionIndex]: value
-    }));
-  };
-
   const handleSubmit = async () => {
     if (isSubmitting) return;
 
@@ -118,8 +213,16 @@ export default function InterviewPage() {
 
       setIsSubmitting(true);
 
-      // Convert answers to array format
-      const answersArray = sessionData.questions.map((_, index) => answers[index] || "");
+      // Convert answers to array format for submission
+      const answersArray = [];
+      Object.entries(answers).forEach(([key, value]) => {
+        const [round, index] = key.split('_');
+        answersArray.push({
+          round,
+          questionIndex: parseInt(index),
+          answer: value
+        });
+      });
 
       const response = await fetch(`/api/interview/${sessionData.session_id}/submit`, {
         method: "POST",
@@ -136,34 +239,17 @@ export default function InterviewPage() {
         const result = await response.json();
         setResults(result);
       } else {
-        const errorData = await response.text();
-        throw new Error(`Failed to submit interview (${response.status}): ${errorData}`);
+        throw new Error("Failed to submit interview");
       }
     } catch (err) {
       console.error("Error submitting interview:", err);
-      setError(err.message);
+      setError("Failed to submit interview");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleNext = () => {
-    if (currentQuestion < sessionData.questions.length - 1) {
-      setCurrentQuestion(currentQuestion + 1);
-    }
-  };
-
-  const handlePrevious = () => {
-    if (currentQuestion > 0) {
-      setCurrentQuestion(currentQuestion - 1);
-    }
-  };
-
-  const handleGenerateNew = () => {
-    window.location.reload();
-  };
-
-  if (loading) {
+  if (loading && !sessionData) {
     return (
       <div className="flex items-center justify-center min-h-96">
         <div className="text-center">
@@ -179,7 +265,16 @@ export default function InterviewPage() {
       <div className="text-center">
         <h1 className="text-5xl font-bold mb-4">Interview Error</h1>
         <p className="text-xl text-muted-foreground mb-8">{error}</p>
-        <Button onClick={handleGenerateNew}>Try Again</Button>
+        <Button onClick={generateInterview} disabled={loading}>
+          {loading ? (
+            <>
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+              Retrying...
+            </>
+          ) : (
+            <>Try Again</>
+          )}
+        </Button>
       </div>
     );
   }
@@ -277,15 +372,60 @@ export default function InterviewPage() {
 
   if (!sessionData) {
     return (
-      <div className="text-center">
-        <h1 className="text-5xl font-bold mb-4">Interview Preparation</h1>
-        <p className="text-xl text-muted-foreground mb-8">Loading your personalized interview...</p>
+      <div className="container mx-auto px-4 py-8">
+        <Card className="max-w-2xl mx-auto">
+          <CardContent className="p-8">
+            <div className="text-center">
+              <Brain className="h-12 w-12 mx-auto mb-4 text-primary" />
+              <h2 className="text-2xl font-bold mb-4">Interview Practice</h2>
+              <p className="text-muted-foreground mb-6">
+                Generate personalized interview questions based on your profile and experience.
+              </p>
+              
+              <Button 
+                size="lg" 
+                className="px-8 py-6 text-base font-semibold text-white bg-primary hover:bg-primary/90 rounded-lg transition-colors"
+                onClick={generateInterview}
+                disabled={loading}
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Generating Interview Questions...
+                  </>
+                ) : (
+                  <>
+                    <Brain className="mr-2 h-4 w-4" />
+                    Generate Interview Questions
+                  </>
+                )}
+              </Button>
+              
+              {/* Debug Panel */}
+              {process.env.NODE_ENV === 'development' && (
+                <div className="mt-4 p-4 bg-gray-100 rounded text-left">
+                  <h4 className="font-bold mb-2">Debug Info:</h4>
+                  <p>Loading: {loading ? 'true' : 'false'}</p>
+                  <p>Error: {error || 'none'}</p>
+                  <p>Session Data: {sessionData ? 'exists' : 'none'}</p>
+                  <p>Profile: {profile ? 'exists' : 'none'}</p>
+                  <p>Onboarded: {profile?.onboarded ? 'true' : 'false'}</p>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
   }
 
-  const currentQ = sessionData.questions[currentQuestion];
-  const progress = ((currentQuestion + 1) / sessionData.questions.length) * 100;
+  const currentQuestion = getCurrentQuestion();
+  const progress = calculateProgress();
+  const currentRoundQuestions = interviewRounds[currentRound] || [];
+  const questionNumber = currentQuestionIndex + 1;
+  const totalRoundQuestions = currentRoundQuestions.length;
+  const rounds = ['hr', 'technical', 'scenario'];
+  const currentRoundIndex = rounds.indexOf(currentRound);
 
   return (
     <div className="space-y-6">
@@ -297,21 +437,30 @@ export default function InterviewPage() {
           </Button>
         </Link>
         <div>
-          <h1 className="text-3xl font-bold">Practice Interview</h1>
+          <h1 className="text-3xl font-bold">Mock Interview Simulator</h1>
           <p className="text-muted-foreground">
             {getDomainLabel(sessionData.domain)} • {sessionData.role} • {sessionData.experience} years experience
           </p>
         </div>
       </div>
 
+      {/* Round Progress Indicator */}
       <div className="space-y-4">
-        <div className="flex justify-between items-center">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <Badge variant={currentRound === 'hr' ? 'default' : 'secondary'} className="capitalize">
+              Round 1: HR
+            </Badge>
+            <Badge variant={currentRound === 'technical' ? 'default' : 'secondary'} className="capitalize">
+              Round 2: Technical
+            </Badge>
+            <Badge variant={currentRound === 'scenario' ? 'default' : 'secondary'} className="capitalize">
+              Round 3: Scenario
+            </Badge>
+          </div>
           <span className="text-sm text-muted-foreground">
-            Question {currentQuestion + 1} of {sessionData.questions.length}
+            {currentRound.toUpperCase()} • Question {questionNumber} of {totalRoundQuestions}
           </span>
-          <Badge variant={currentQ.type === 'technical' ? 'default' : 'secondary'}>
-            {currentQ.type}
-          </Badge>
         </div>
         
         <div className="w-full bg-gray-200 rounded-full h-2">
@@ -322,98 +471,72 @@ export default function InterviewPage() {
         </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Brain className="h-5 w-5" />
-            Question {currentQuestion + 1}
-          </CardTitle>
-          <CardDescription>
-            Difficulty: {currentQ.difficulty} • Type: {currentQ.type}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            <div className="p-4 bg-muted rounded-lg">
-              <p className="font-medium">{currentQ.question}</p>
-            </div>
-            
-            <div className="space-y-2">
-              <label className="text-sm font-medium">Your Answer:</label>
-              <Textarea
-                placeholder="Type your answer here..."
-                value={answers[currentQuestion] || ""}
-                onChange={(e) => handleAnswerChange(currentQuestion, e.target.value)}
-                className="min-h-[120px]"
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="flex justify-between items-center">
-        <Button
-          variant="outline"
-          onClick={handlePrevious}
-          disabled={currentQuestion === 0}
-        >
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Previous
-        </Button>
-
-        <div className="text-sm text-muted-foreground">
-          {currentQuestion + 1} / {sessionData.questions.length}
-        </div>
-
-        {currentQuestion === sessionData.questions.length - 1 ? (
-          <Button
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-            className="bg-green-600 hover:bg-green-700"
-          >
-            {isSubmitting ? (
-              <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Submitting...
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="h-4 w-4 mr-2" />
-                Submit Interview
-              </>
-            )}
-          </Button>
-        ) : (
-          <Button onClick={handleNext}>
-            Next
-            <ArrowRight className="h-4 w-4 ml-2" />
-          </Button>
-        )}
-      </div>
-
-      {/* Interview History Preview */}
-      {history.length > 0 && (
+      {currentQuestion && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Recent Interviews</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <Brain className="h-5 w-5" />
+              {currentRound.charAt(0).toUpperCase() + currentRound.slice(1)} Question {questionNumber}
+            </CardTitle>
+            <CardDescription>
+              Round {currentRoundIndex + 1} of 3 • {currentRound.charAt(0).toUpperCase() + currentRound.slice(1)} Interview
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-2">
-              {history.slice(0, 3).map((session) => (
-                <div key={session.session_id} className="flex justify-between items-center p-2 border rounded">
-                  <div>
-                    <span className="font-medium">{getDomainLabel(session.domain)}</span>
-                    <span className="text-sm text-muted-foreground ml-2">
-                      {new Date(session.date).toLocaleDateString()}
-                    </span>
-                  </div>
-                  {session.score && (
-                    <Badge variant={session.score >= 80 ? "default" : session.score >= 60 ? "secondary" : "destructive"}>
-                      {session.score}%
-                    </Badge>
-                  )}
+            <div className="space-y-4">
+              <div className="p-4 bg-muted rounded-lg">
+                <p className="font-medium text-lg">{currentQuestion}</p>
+              </div>
+              
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Your Answer:</label>
+                <Textarea
+                  placeholder="Type your answer here..."
+                  value={answers[`${currentRound}_${currentQuestionIndex}`] || ""}
+                  onChange={(e) => handleAnswerChange(e.target.value)}
+                  className="min-h-[120px]"
+                />
+              </div>
+
+              <div className="flex justify-between items-center pt-4">
+                <Button
+                  onClick={previousQuestion}
+                  disabled={currentRound === 'hr' && currentQuestionIndex === 0}
+                  variant="outline"
+                >
+                  <ArrowLeft className="h-4 w-4 mr-2" />
+                  Previous
+                </Button>
+
+                <div className="text-sm text-muted-foreground">
+                  Overall Progress: {Math.round(progress)}%
                 </div>
-              ))}
+
+                {currentRound === 'scenario' && currentQuestionIndex === totalRoundQuestions - 1 ? (
+                  <Button
+                    onClick={handleSubmit}
+                    disabled={isSubmitting}
+                    className="bg-green-600 hover:bg-green-700"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Submitting...
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="h-4 w-4 mr-2" />
+                        Complete Interview
+                      </>
+                    )}
+                  </Button>
+                ) : (
+                  <Button onClick={nextQuestion}>
+                    Next Question
+                    <ArrowRight className="h-4 w-4 ml-2" />
+                  </Button>
+                )}
+              </div>
             </div>
           </CardContent>
         </Card>

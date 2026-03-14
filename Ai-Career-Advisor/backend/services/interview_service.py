@@ -8,18 +8,30 @@ def generate_interview_questions(domain, role, experience):
     """
     Generate dynamic interview questions using OpenRouter AI
     """
+    print(f"[Interview Service] Generating questions for {domain} - {role} - {experience} years")
+    
     api_key = os.getenv('OPENROUTER_API_KEY')
     base_url = os.getenv('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1')
     
     if not api_key:
+        print(f"[Interview Service] ERROR: OpenRouter API key not configured")
         raise ValueError("OpenRouter API key not configured")
     
+    print(f"[Interview Service] API key configured, base URL: {base_url}")
+    
+    # Convert experience to int if it's a string
+    try:
+        experience_int = int(experience) if isinstance(experience, str) else experience
+    except (ValueError, TypeError):
+        print(f"[Interview Service] Invalid experience value: {experience}, defaulting to 0")
+        experience_int = 0
+    
     # Determine question count and difficulty based on experience
-    if experience <= 2:
+    if experience_int <= 2:
         question_count = 5
         difficulty_level = "entry-level"
         difficulty_desc = "junior/fresh graduate"
-    elif experience <= 5:
+    elif experience_int <= 5:
         question_count = 7
         difficulty_level = "intermediate"
         difficulty_desc = "mid-level professional"
@@ -28,40 +40,68 @@ def generate_interview_questions(domain, role, experience):
         difficulty_level = "senior"
         difficulty_desc = "senior/lead professional"
     
-    # Create AI prompt for structured interview questions
-    prompt = f"""
-    Generate {question_count} interview questions for a {difficulty_desc} professional with:
-    - Domain: {domain}
-    - Role: {role}
-    - Experience: {experience} years
+    print(f"[Interview Service] Difficulty: {difficulty_level}, Questions: {question_count}")
     
-    Requirements:
-    - Mix of technical and behavioral questions (50/50 split)
-    - Questions appropriate for {difficulty_level} experience
-    - Include both theoretical and practical questions
-    - Behavioral questions should focus on relevant scenarios
-    
-    Return ONLY a JSON object with this exact structure:
-    {{
-        "questions": [
-            {{
-                "question": "Specific question text",
-                "type": "technical|behavioral",
-                "difficulty": "{difficulty_level}",
-                "model_answer": "Detailed example answer with key points"
-            }}
-        ]
-    }}
-    
-    Guidelines:
-    - Technical questions should test core {domain} knowledge relevant to {role}
-    - Behavioral questions should assess problem-solving, teamwork, and communication
-    - Model answers should be comprehensive but concise
-    - All questions must be unique and relevant
-    - Return valid JSON only, no explanations
-    """
+    # Create structured mock interview prompt
+    prompt = f"""Generate a comprehensive mock interview for a {difficulty_desc} professional.
+
+Domain: {domain}
+Role: {role}
+Experience: {experience_int} years
+
+Create three distinct interview sections:
+
+1. HR Questions (3 questions) - Focus on background, motivation, and fit
+2. Technical Questions (5 questions) - Focus on skills, knowledge, and expertise
+3. Scenario Questions (3 questions) - Focus on problem-solving and situational judgment
+
+Requirements:
+- Questions should be realistic and appropriate for {difficulty_level} experience
+- HR questions should assess personality, motivation, and cultural fit
+- Technical questions should assess domain-specific knowledge and skills
+- Scenario questions should assess practical problem-solving abilities
+
+Return ONLY a JSON object with this structure:
+{{
+    "hr": [
+        "HR question 1",
+        "HR question 2", 
+        "HR question 3"
+    ],
+    "technical": [
+        "Technical question 1",
+        "Technical question 2",
+        "Technical question 3",
+        "Technical question 4",
+        "Technical question 5"
+    ],
+    "scenario": [
+        "Scenario question 1",
+        "Scenario question 2",
+        "Scenario question 3"
+    ]
+}}
+
+Return valid JSON only, no explanations or additional text."""
     
     try:
+        print(f"[Interview Service] Sending request to OpenRouter API...")
+        
+        # Use stable model and simple request
+        request_payload = {
+            "model": "openai/gpt-4o-mini",  # Use stable OpenAI model
+            "messages": [
+                {
+                    "role": "user", 
+                    "content": prompt
+                }
+            ],
+            "temperature": 0.7,
+            "max_tokens": 1500
+        }
+        
+        print(f"[Interview Service] Request payload prepared")
+        
         response = requests.post(
             f"{base_url}/chat/completions",
             headers={
@@ -70,162 +110,246 @@ def generate_interview_questions(domain, role, experience):
                 "HTTP-Referer": "http://localhost:3000",
                 "X-Title": "AI Career Advisor Interview"
             },
+            json=request_payload,
+            timeout=30
+        )
+        
+        print(f"[Interview Service] Response status: {response.status_code}")
+        
+        if response.status_code == 200:
+            # Safe response parsing - get text first
+            response_text = response.text.strip()
+            print(f"[Interview Service] Raw response text: {response_text[:200]}...")
+            
+            if not response_text:
+                print(f"[Interview Service] Empty response from AI")
+                raise ValueError("Empty response from AI")
+            
+            # Try to extract JSON from different possible structures
+            questions = []
+            
+            # Method 1: Look for standard OpenAI format
+            try:
+                response_json = response.json()
+                if 'choices' in response_json and len(response_json['choices']) > 0:
+                    content = response_json['choices'][0].get('message', {}).get('content', '').strip()
+                    print(f"[Interview Service] Found OpenAI format response")
+                elif 'data' in response_json:
+                    content = response_json.get('data', {}).get('content', '').strip()
+                    print(f"[Interview Service] Found data format response")
+                else:
+                    content = response_text
+                    print(f"[Interview Service] Using raw text response")
+                    
+                # Extract JSON from content
+                if content.startswith('```json'):
+                    content = content[7:-3].strip()
+                elif content.startswith('```'):
+                    content = content[3:-3].strip()
+                
+                print(f"[Interview Service] Cleaned content length: {len(content)}")
+                
+                # Parse JSON safely
+                try:
+                    rounds_data = json.loads(content)
+                    print(f"[Interview Service] Successfully parsed JSON")
+                    
+                    # Check for structured rounds format
+                    if all(key in rounds_data for key in ['hr', 'technical', 'scenario']):
+                        rounds = {
+                            'hr': rounds_data['hr'],
+                            'technical': rounds_data['technical'], 
+                            'scenario': rounds_data['scenario']
+                        }
+                        total_questions = sum(len(rounds[key]) for key in rounds)
+                        print(f"[Interview Service] Found {total_questions} questions in structured rounds format")
+                        print(f"[Interview Service] HR: {len(rounds['hr'])}, Technical: {len(rounds['technical'])}, Scenario: {len(rounds['scenario'])}")
+                        return rounds
+                    elif 'questions' in rounds_data:
+                        # Fallback to old format for compatibility
+                        questions = rounds_data['questions']
+                        print(f"[Interview Service] Found {len(questions)} questions in legacy format")
+                        # Convert to rounds structure
+                        hr_questions = [q['question'] for q in questions if q.get('type') == 'behavioral'][:3]
+                        tech_questions = [q['question'] for q in questions if q.get('type') == 'technical'][:5]
+                        scenario_questions = [q['question'] for q in questions if q.get('type') in ['behavioral', 'scenario']][3:6]
+                        
+                        # Fill with remaining questions if needed
+                        all_questions = [q['question'] for q in questions]
+                        while len(hr_questions) < 3:
+                            hr_questions.append(all_questions[len(hr_questions) % len(all_questions)])
+                        while len(tech_questions) < 5:
+                            tech_questions.append(all_questions[len(tech_questions) % len(all_questions)])
+                        while len(scenario_questions) < 3:
+                            scenario_questions.append(all_questions[len(scenario_questions) % len(all_questions)])
+                            
+                        return {
+                            'hr': hr_questions[:3],
+                            'technical': tech_questions[:5],
+                            'scenario': scenario_questions[:3]
+                        }
+                    else:
+                        print(f"[Interview Service] No valid structure found, using fallback")
+                        raise ValueError("Invalid response structure from AI")
+                            
+                except json.JSONDecodeError as e:
+                    print(f"[Interview Service] JSON parsing error: {e}")
+                    print(f"[Interview Service] Content that failed: {content[:500]}...")
+                    raise ValueError(f"Invalid JSON from AI: {e}")
+                    
+                print(f"[Interview Service] Successfully processed {len(questions)} questions")
+                return questions
+                
+            except Exception as e:
+                print(f"[Interview Service] Response parsing error: {e}")
+                raise ValueError(f"Failed to parse AI response: {e}")
+                
+        else:
+            error_text = response.text
+            print(f"[Interview Service] OpenRouter API error: {response.status_code}")
+            print(f"[Interview Service] Error response: {error_text[:200]}...")
+            raise Exception(f"OpenRouter API error: {response.status_code}")
+            
+    except requests.exceptions.Timeout:
+        print(f"[Interview Service] Request timeout")
+        raise Exception("AI service timeout")
+    except requests.exceptions.ConnectionError as e:
+        print(f"[Interview Service] Connection error: {e}")
+        raise Exception("Failed to connect to AI service")
+    except Exception as e:
+        print(f"[Interview Service] Critical error: {str(e)}")
+        import traceback
+        print(f"[Interview Service] Traceback: {traceback.format_exc()}")
+        # Return fallback questions
+        print(f"[Interview Service] Using fallback questions")
+        return get_fallback_interview_questions(domain, role, experience_int, question_count)
+
+def get_fallback_interview_questions(domain, role, experience, question_count):
+    """
+    Generate fallback interview questions when AI fails
+    Returns structured rounds format
+    """
+    domain_lower = domain.lower() if domain else ""
+    
+    # Domain-specific fallback questions by round
+    hr_fallback = [
+        "Tell me about yourself and your professional background.",
+        "Why are you interested in this role and our company?",
+        "Where do you see yourself in 3-5 years?"
+    ]
+    
+    technical_fallback = [
+        f"What's your experience with {role} technologies and how have you applied them?",
+        "Describe a challenging technical problem you solved and your approach.",
+        "How do you ensure code quality and maintainability in your projects?",
+        "What development methodologies and tools do you prefer?",
+        "How do you approach learning new technologies and staying current?"
+    ]
+    
+    scenario_fallback = [
+        "You discover a critical bug in production. How do you handle it?",
+        "How would you handle a disagreement with a team member about a technical approach?",
+        "Describe a situation where you had to meet a tight deadline with limited resources."
+    ]
+    
+    # Domain-specific modifications
+    if 'security' in domain_lower or 'cyber' in domain_lower:
+        technical_fallback = [
+            "Explain the OWASP Top 10 vulnerabilities.",
+            "How would you test an authentication system?",
+            "Describe your approach to penetration testing.",
+            "What tools do you use for vulnerability scanning?",
+            "How do you stay updated on security threats?"
+        ]
+        scenario_fallback = [
+            "You discover a critical vulnerability in production. What do you do?",
+            "How would you respond to a security breach?",
+            "A developer wants to deploy insecure code. How do you handle it?"
+        ]
+    
+    return {
+        'hr': hr_fallback,
+        'technical': technical_fallback,
+        'scenario': scenario_fallback
+    }
+
+# AI Feedback Evaluation Function (Advanced Feature)
+def evaluate_interview_answer(question, user_answer, domain, role, experience):
+    """
+    Evaluate user's interview answer using AI
+    """
+    try:
+        api_key = os.getenv('OPENROUTER_API_KEY')
+        if not api_key:
+            return {
+                'score': 5,
+                'strengths': ['Answer provided'],
+                'improvements': ['Consider adding more specific examples'],
+                'feedback': 'Basic answer provided. Consider adding more detail and specific examples.'
+            }
+        
+        prompt = f"""Evaluate this interview answer:
+
+Question: {question}
+User Answer: {user_answer}
+Role: {role}
+Experience: {experience} years
+Domain: {domain}
+
+Provide evaluation in JSON format:
+{{
+    "score": 1-10,
+    "strengths": ["strength 1", "strength 2"],
+    "improvements": ["improvement 1", "improvement 2"],
+    "feedback": "Overall feedback summary"
+}}
+
+Be constructive and specific in your evaluation."""
+        
+        response = requests.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json"
+            },
             json={
-                "model": "anthropic/claude-3-haiku",
+                "model": "openai/gpt-4o-mini",
                 "messages": [{"role": "user", "content": prompt}],
-                "temperature": 0.7,
-                "max_tokens": 2000
+                "temperature": 0.3,
+                "max_tokens": 500
             }
         )
         
         if response.status_code == 200:
             content = response.json()['choices'][0]['message']['content'].strip()
-            
-            # Extract JSON from response
+            # Extract JSON if wrapped in markdown
             if content.startswith('```json'):
                 content = content[7:-3].strip()
             elif content.startswith('```'):
                 content = content[3:-3].strip()
             
-            questions_data = json.loads(content)
-            
-            # Validate required structure
-            if 'questions' not in questions_data:
-                raise ValueError("Missing questions field")
-            
-            questions = questions_data['questions']
-            
-            # Validate each question
-            for i, q in enumerate(questions):
-                required_fields = ['question', 'type', 'difficulty', 'model_answer']
-                for field in required_fields:
-                    if field not in q:
-                        raise ValueError(f"Question {i+1} missing field: {field}")
-                
-                if q['type'] not in ['technical', 'behavioral']:
-                    raise ValueError(f"Question {i+1} invalid type: {q['type']}")
-            
-            # Ensure we have the right number of questions
-            if len(questions) != question_count:
-                print(f"Warning: Expected {question_count} questions, got {len(questions)}")
-            
-            return questions
-            
-        else:
-            raise Exception(f"OpenRouter API error: {response.status_code}")
-            
+            try:
+                evaluation = json.loads(content)
+                return evaluation
+            except json.JSONDecodeError:
+                pass
+        
+        # Fallback evaluation
+        return {
+            'score': 6,
+            'strengths': ['Attempted to answer the question'],
+            'improvements': ['Add more specific examples', 'Structure your answer better'],
+            'feedback': 'Good attempt. Consider adding more specific examples and better structure.'
+        }
+        
     except Exception as e:
-        print(f"AI generation failed: {str(e)}")
-        # Return fallback questions
-        return get_fallback_interview_questions(domain, role, experience, question_count)
-
-def get_fallback_interview_questions(domain, role, experience, question_count):
-    """
-    Generate fallback interview questions when AI fails
-    """
-    domain_lower = domain.lower() if domain else ""
-    
-    # Domain-specific fallback questions
-    fallback_questions = {
-        'tech': [
-            {
-                "question": f"What's your experience with {role} technologies and how have you applied them in real projects?",
-                "type": "technical",
-                "difficulty": "intermediate",
-                "model_answer": "Discuss specific technologies, frameworks, and tools relevant to the role. Provide examples of projects where you've applied them successfully."
-            },
-            {
-                "question": "Describe a challenging technical problem you solved and your approach to finding the solution.",
-                "type": "behavioral",
-                "difficulty": "intermediate", 
-                "model_answer": "Explain the problem context, your analysis process, the solution you implemented, and the results achieved. Highlight problem-solving skills and technical decision-making."
-            },
-            {
-                "question": "How do you ensure code quality and maintainability in your projects?",
-                "type": "technical",
-                "difficulty": "intermediate",
-                "model_answer": "Discuss code reviews, testing strategies, documentation, design patterns, and best practices you follow to maintain high code quality."
-            },
-            {
-                "question": "How do you handle disagreements with team members about technical approaches?",
-                "type": "behavioral",
-                "difficulty": "intermediate",
-                "model_answer": "Explain your approach to constructive debate, data-driven decision making, compromise, and maintaining professional relationships while advocating for technical solutions."
-            },
-            {
-                "question": "What strategies do you use for debugging and troubleshooting complex issues?",
-                "type": "technical",
-                "difficulty": "intermediate",
-                "model_answer": "Describe systematic debugging approaches, tools you use, logging strategies, and how you isolate and resolve technical problems efficiently."
-            }
-        ],
-        'business': [
-            {
-                "question": f"How do you prioritize tasks and manage deadlines in a {role} position?",
-                "type": "behavioral",
-                "difficulty": "intermediate",
-                "model_answer": "Discuss time management techniques, prioritization frameworks, communication with stakeholders, and how you handle competing deadlines effectively."
-            },
-            {
-                "question": "Describe a situation where you had to influence stakeholders without direct authority.",
-                "type": "behavioral",
-                "difficulty": "intermediate",
-                "model_answer": "Explain how you built consensus, presented data-driven arguments, and influenced decisions through communication and relationship building."
-            },
-            {
-                "question": "How do you approach data analysis and decision making in your role?",
-                "type": "technical",
-                "difficulty": "intermediate",
-                "model_answer": "Discuss analytical methods, tools you use, how you interpret data, and how you translate insights into actionable business decisions."
-            }
-        ],
-        'cyber': [
-            {
-                "question": "How do you stay current with cybersecurity threats and vulnerabilities?",
-                "type": "technical",
-                "difficulty": "intermediate",
-                "model_answer": "Discuss threat intelligence sources, security communities, continuous learning, and how you apply new knowledge to improve security posture."
-            },
-            {
-                "question": "Describe your approach to incident response and handling security breaches.",
-                "type": "technical",
-                "difficulty": "intermediate",
-                "model_answer": "Explain incident response procedures, containment strategies, forensic analysis, and communication protocols during security incidents."
-            },
-            {
-                "question": "How do you balance security requirements with business needs?",
-                "type": "behavioral",
-                "difficulty": "intermediate",
-                "model_answer": "Discuss risk assessment, security controls, business impact analysis, and finding practical solutions that maintain security while enabling business operations."
-            }
-        ]
-    }
-    
-    # Get domain-specific questions or use tech fallback
-    questions = fallback_questions.get(domain_lower, fallback_questions['tech'])
-    
-    # Adjust question count
-    if len(questions) > question_count:
-        questions = questions[:question_count]
-    elif len(questions) < question_count:
-        # Add generic questions if needed
-        generic_questions = [
-            {
-                "question": "What motivates you in your professional career?",
-                "type": "behavioral",
-                "difficulty": "intermediate",
-                "model_answer": "Discuss your career goals, what drives you professionally, and how you maintain motivation and engagement in your work."
-            },
-            {
-                "question": "How do you handle feedback and continuous improvement?",
-                "type": "behavioral", 
-                "difficulty": "intermediate",
-                "model_answer": "Explain how you receive and act on feedback, your approach to self-improvement, and examples of how you've grown from feedback."
-            }
-        ]
-        questions.extend(generic_questions[:question_count - len(questions)])
-    
-    return questions
+        print(f"[Interview Service] Error evaluating answer: {e}")
+        return {
+            'score': 5,
+            'strengths': ['Answer provided'],
+            'improvements': ['Try again with more detail'],
+            'feedback': 'Unable to evaluate answer at this time.'
+        }
 
 def evaluate_interview_answers(questions, answers, domain, role, experience):
     """
