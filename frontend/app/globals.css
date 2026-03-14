@@ -1,0 +1,410 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+}
+
+:root {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+.grid-background::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle, transparent, rgba(0, 0, 0, 0.9));
+}
+
+.grid-background {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(
+      to right,
+      rgba(255, 255, 255, 0.1) 1px,
+      transparent 1px
+    ),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+  background-size: 50px 50px;
+  pointer-events: none;
+  z-index: -1;
+}
+
+@layer utilities {
+  .gradient-title {
+    @apply bg-gradient-to-b 
+      from-gray-400 
+      via-gray-200 
+      to-gray-600
+      font-extrabold 
+      tracking-tighter 
+      text-transparent 
+      bg-clip-text 
+      pb-2 
+      pr-2;
+  }
+}
+
+.hero-image-wrapper {
+  perspective: 1200px;
+}
+
+.hero-image {
+  transform: rotateX(14deg) scale(1);
+  transform-origin: top center;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  box-shadow: 0 40px 80px rgba(0, 0, 0, 0.35);
+}
+
+.hero-image.scrolled {
+  transform: rotateX(0deg) scale(0.98) translateY(12px);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+}
+
+/* Print styles for resume export */
+@media print {
+  /* Hide UI elements during print */
+  header,
+  footer,
+  nav,
+  .print\:hidden,
+  button,
+  [class*="bg-muted"],
+  .border,
+  .rounded-lg,
+  .p-8:first-child,
+  .editor-panel {
+    display: none !important;
+  }
+
+  /* Export-safe resume container - prevent modern color functions */
+  #resume-export {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 40px !important;
+    max-width: 800px !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    page-break-inside: avoid !important;
+    width: 794px !important;
+    
+    /* Force safe colors - override ALL modern color functions */
+    --tw-bg-opacity: 1 !important;
+    --tw-text-opacity: 1 !important;
+    --tw-border-opacity: 1 !important;
+    
+    /* Prevent any color-mix() or oklch() functions */
+    color-scheme: light !important;
+  }
+
+  /* Override ALL nested colors with safe values */
+  #resume-export * {
+    color: #000000 !important;
+    background-color: transparent !important;
+    border-color: #cccccc !important;
+    text-decoration-color: #000000 !important;
+    outline-color: #000000 !important;
+    
+    /* Force safe text colors */
+    --tw-text-opacity: 1 !important;
+    --tw-bg-opacity: 0 !important;
+    --tw-border-opacity: 1 !important;
+  }
+
+  /* Force specific elements to use safe colors */
+  #resume-export h1,
+  #resume-export h2,
+  #resume-export h3,
+  #resume-export h4,
+  #resume-export h5,
+  #resume-export h6 {
+    color: #000000 !important;
+    background-color: transparent !important;
+    border-color: #000000 !important;
+    text-shadow: none !important;
+  }
+
+  #resume-export p,
+  #resume-export span,
+  #resume-export div,
+  #resume-export section {
+    color: #000000 !important;
+    background-color: transparent !important;
+  }
+
+  #resume-export a {
+    color: #000000 !important;
+    background-color: transparent !important;
+    text-decoration: underline !important;
+  }
+
+  #resume-export img {
+    border-color: #d1d5db !important;
+    background-color: transparent !important;
+  }
+
+  /* Profile photo styling - export safe */
+  .resume-photo {
+    width: 80px !important;
+    height: 80px !important;
+    object-fit: cover !important;
+    border-radius: 50% !important;
+    border-color: #d1d5db !important;
+    background-color: transparent !important;
+    /* Prevent any modern color functions on borders */
+    border: 2px solid #d1d5db !important;
+  }
+
+  /* Remove page margins and URL */
+  @page {
+    margin: 0.5cm;
+    size: A4;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-family: Arial, sans-serif !important;
+  }
+
+  /* Ensure text is black on white */
+  * {
+    color: #000000 !important;
+    background: transparent !important;
+  }
+
+  /* Remove all backgrounds and shadows */
+  .bg-white,
+  .shadow-lg {
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  /* Ensure proper text sizing */
+  .text-3xl {
+    font-size: 1.5rem !important;
+  }
+  
+  .text-lg {
+    font-size: 1.1rem !important;
+  }
+  
+  .text-sm {
+    font-size: 0.9rem !important;
+  }
+}
+
+/* PDF Export Mode - Safe color styles for html2pdf */
+.pdf-export-mode,
+.pdf-export-mode * {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+  border-color: #cccccc !important;
+  box-shadow: none !important;
+  text-decoration-color: #000000 !important;
+  outline-color: #000000 !important;
+  
+  /* Force override of modern color functions */
+  --tw-text-opacity: 1 !important;
+  --tw-bg-opacity: 1 !important;
+  --tw-border-opacity: 1 !important;
+  
+  /* Prevent any color-mix() or oklch() functions */
+  color-scheme: light !important;
+}
+
+/* Specific resume export container styles */
+#resume-export {
+  background: #ffffff !important;
+  color: #000000 !important;
+}
+
+#resume-export * {
+  color: #000000 !important;
+  border-color: #cccccc !important;
+}
+
+/* Print styles for resume export */
+@media print {
+  /* Hide all website elements except resume */
+  nav,
+  header,
+  footer,
+  button,
+  .editor-panel,
+  .resume-builder-controls,
+  .grid,
+  .container,
+  .space-y-6,
+  .gap-10,
+  .pt-\[100px\],
+  .pb-\[80px\],
+  .min-h-screen,
+  .items-start,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Hide body content and show only resume */
+  body > *:not(#resume-export):not(#resume-export *) {
+    display: none !important;
+  }
+
+  /* Show resume content */
+  #resume-export,
+  #resume-export * {
+    display: block !important;
+    visibility: visible !important;
+  }
+
+  /* Position resume correctly */
+  #resume-export {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: white !important;
+    color: black !important;
+    padding: 40px;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 20mm;
+}

@@ -1,0 +1,115 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database (Production)
+  postgres:
+    image: postgres:15
+    container_name: ai-advisor-db
+    environment:
+      POSTGRES_DB: ai_career_advisor
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - ai-advisor-network
+    profiles:
+      - production
+
+  # Redis for caching (Production)
+  redis:
+    image: redis:7-alpine
+    container_name: ai-advisor-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - ai-advisor-network
+    profiles:
+      - production
+
+  # Flask Backend
+  backend:
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/Dockerfile.backend
+    container_name: ai-advisor-backend
+    environment:
+      - FLASK_ENV=production
+      - DATABASE_URL=postgresql://postgres:password@postgres:5432/ai_career_advisor
+      - REDIS_URL=redis://redis:6379/0
+    ports:
+      - "5000:5000"
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - ai-advisor-network
+    volumes:
+      - ./backend/logs:/app/logs
+    profiles:
+      - production
+
+  # Next.js Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../infrastructure/docker/Dockerfile.frontend
+    container_name: ai-advisor-frontend
+    environment:
+      - NEXT_PUBLIC_BACKEND_URL=http://backend:5000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - ai-advisor-network
+    profiles:
+      - production
+
+  # Development Backend (SQLite)
+  backend-dev:
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/Dockerfile.backend
+    container_name: ai-advisor-backend-dev
+    environment:
+      - FLASK_ENV=development
+      - DATABASE_URL=sqlite:///site.db
+    ports:
+      - "5000:5000"
+    networks:
+      - ai-advisor-network
+    volumes:
+      - ./backend:/app
+      - ./backend/logs:/app/logs
+    profiles:
+      - development
+
+  # Development Frontend
+  frontend-dev:
+    build:
+      context: ./frontend
+      dockerfile: ../infrastructure/docker/Dockerfile.frontend
+    container_name: ai-advisor-frontend-dev
+    environment:
+      - NEXT_PUBLIC_BACKEND_URL=http://backend-dev:5000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend-dev
+    networks:
+      - ai-advisor-network
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    profiles:
+      - development
+
+volumes:
+  postgres_data:
+
+networks:
+  ai-advisor-network:
+    driver: bridge

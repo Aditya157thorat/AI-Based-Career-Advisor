@@ -6,3 +6,6 @@ python-dotenv
 pyjwt
 cryptography
 requests
+gunicorn
+psycopg2-binary
+redis
