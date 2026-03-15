@@ -235,7 +235,21 @@ No markdown. No explanation. No extra text.`,
         if (data.response) {
           // Try to parse JSON string from response field
           const parsedResponse = JSON.parse(data.response);
-          recommendationsArray = parsedResponse.recommendations || parsedResponse.data?.recommendations || parsedResponse || [];
+
+          if (Array.isArray(parsedResponse.recommendations)) {
+            recommendationsArray = parsedResponse.recommendations;
+          } else if (Array.isArray(parsedResponse.careers)) {
+            recommendationsArray = parsedResponse.careers.map((career) => ({
+              title: career.title || 'Unknown',
+              why_match: career.description || career.why_match || 'Career fits your profile',
+              required_skills: career.required_skills || [],
+              learning_resources: career.learning_resources || [],
+              salary_range: career.growth_outlook || career.salary_range || 'TBD',
+              next_steps: career.next_steps || []
+            }));
+          } else {
+            recommendationsArray = parsedResponse.data?.recommendations || parsedResponse || [];
+          }
         } else if (data.recommendations) {
           recommendationsArray = data.recommendations;
         } else if (data.data?.recommendations) {
@@ -507,9 +521,9 @@ No markdown. No explanation. No extra text.`,
             {/* Recommendations Display */}
             <div className="space-y-4">
               {loading && recommendations.length === 0 ? (
-                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                <div className="flex flex-col gap-6 max-w-3xl mx-auto">
                   {[1, 2, 3].map((i) => (
-                    <Card key={i} className="rounded-2xl shadow-md p-6">
+                    <Card key={i} className="rounded-2xl shadow-md p-6 w-full"> 
                       <CardHeader className="pb-4">
                         <Skeleton className="h-6 w-3/4 rounded" />
                       </CardHeader>
@@ -547,12 +561,12 @@ No markdown. No explanation. No extra text.`,
                 </Card>
               ) : recommendations.length > 0 ? (
                 <div className="space-y-6">
-                  {/* Recommendations Grid */}
-                  <div className="grid gap-6 grid-cols-1 md:grid-cols-2 xl:grid-cols-3 max-w-6xl mx-auto">
+                  {/* Recommendations List */}
+                  <div className="flex flex-col gap-6 max-w-4xl mx-auto">
                     {recommendations.map((rec, index) => (
-                      <Card 
-                        key={index} 
-                        className="rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 bg-card p-6"
+                      <Card
+                        key={index}
+                        className="w-full rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 bg-card p-6"
                       >
                         <CardHeader className="pb-4">
                           <div className="flex items-start justify-between gap-3">

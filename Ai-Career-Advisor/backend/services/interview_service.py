@@ -4,19 +4,20 @@ from datetime import datetime, timedelta
 import os
 import uuid
 
-def generate_interview_questions(domain, role, experience):
+def generate_interview_questions(domain, role, experience, skills=None):
     """
     Generate dynamic interview questions using OpenRouter AI
     """
-    print(f"[Interview Service] Generating questions for {domain} - {role} - {experience} years")
+    print(f"[AI] Generating interview questions for {domain} - {role} - {experience} years - skills={skills}")
     
     api_key = os.getenv('OPENROUTER_API_KEY')
     base_url = os.getenv('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1')
-    
+
+    print("[Interview Service] OpenRouter key loaded:", api_key[:10] if api_key else "None")
     if not api_key:
-        print(f"[Interview Service] ERROR: OpenRouter API key not configured")
+        print("[Interview Service] ERROR: OpenRouter API key not configured")
         raise ValueError("OpenRouter API key not configured")
-    
+
     print(f"[Interview Service] API key configured, base URL: {base_url}")
     
     # Convert experience to int if it's a string
@@ -26,82 +27,72 @@ def generate_interview_questions(domain, role, experience):
         print(f"[Interview Service] Invalid experience value: {experience}, defaulting to 0")
         experience_int = 0
     
-    # Determine question count and difficulty based on experience
+    # Determine question categories and difficulty based on experience
     if experience_int <= 2:
-        question_count = 5
         difficulty_level = "entry-level"
         difficulty_desc = "junior/fresh graduate"
+        hr_count, technical_count, scenario_count = 2, 2, 2
     elif experience_int <= 5:
-        question_count = 7
         difficulty_level = "intermediate"
         difficulty_desc = "mid-level professional"
+        hr_count, technical_count, scenario_count = 2, 3, 3
     else:
-        question_count = 10
         difficulty_level = "senior"
         difficulty_desc = "senior/lead professional"
-    
-    print(f"[Interview Service] Difficulty: {difficulty_level}, Questions: {question_count}")
-    
+        hr_count, technical_count, scenario_count = 2, 3, 3
+
+    total_questions = hr_count + technical_count + scenario_count
+    print(f"[Interview Service] Difficulty: {difficulty_level}, Questions: {total_questions} (hr={hr_count}, technical={technical_count}, scenario={scenario_count})")
+
     # Create structured mock interview prompt
+    skills_text = ", ".join(skills) if skills and isinstance(skills, (list, tuple)) else (skills if skills and isinstance(skills, str) else "(not specified)")
+
     prompt = f"""Generate a comprehensive mock interview for a {difficulty_desc} professional.
 
 Domain: {domain}
 Role: {role}
 Experience: {experience_int} years
+Skills: {skills_text}
 
-Create three distinct interview sections:
-
-1. HR Questions (3 questions) - Focus on background, motivation, and fit
-2. Technical Questions (5 questions) - Focus on skills, knowledge, and expertise
-3. Scenario Questions (3 questions) - Focus on problem-solving and situational judgment
+Create 3 categories of questions and return EXACTLY structured JSON with the key `questions`:
+1. HR ({hr_count} questions) - background, motivation, fit
+2. Technical ({technical_count} questions) - domain knowledge and technical skills
+3. Scenario ({scenario_count} questions) - problem-solving and situational judgment
 
 Requirements:
-- Questions should be realistic and appropriate for {difficulty_level} experience
-- HR questions should assess personality, motivation, and cultural fit
-- Technical questions should assess domain-specific knowledge and skills
-- Scenario questions should assess practical problem-solving abilities
+- Total questions must be between 6 and 8.
+- Include role, domain, experience, and skills context.
+- Do NOT include any narrative or markdown wrappers.
+- Return valid JSON only.
 
-Return ONLY a JSON object with this structure:
+Output format:
 {{
-    "hr": [
-        "HR question 1",
-        "HR question 2", 
-        "HR question 3"
-    ],
-    "technical": [
-        "Technical question 1",
-        "Technical question 2",
-        "Technical question 3",
-        "Technical question 4",
-        "Technical question 5"
-    ],
-    "scenario": [
-        "Scenario question 1",
-        "Scenario question 2",
-        "Scenario question 3"
-    ]
+  "questions": {{
+    "hr": ["hr question 1", "hr question 2", ...],
+    "technical": ["tech question 1", ...],
+    "scenario": ["scenario question 1", ...]
+  }}
 }}
-
-Return valid JSON only, no explanations or additional text."""
+"""
     
     try:
         print(f"[Interview Service] Sending request to OpenRouter API...")
+        print(f"[Interview Service] Prompt to AI: {prompt[:400]}...")
         
         # Use stable model and simple request
         request_payload = {
-            "model": "openai/gpt-4o-mini",  # Use stable OpenAI model
+            "model": "openai/gpt-4o-mini",  # Use stable OpenAI model via OpenRouter
             "messages": [
                 {
                     "role": "user", 
                     "content": prompt
                 }
             ],
-            "temperature": 0.7,
-            "max_tokens": 1500
+            "temperature": 0.6,
+            "max_tokens": 1200
         }
         
         print(f"[Interview Service] Request payload prepared")
-        
         response = requests.post(
             f"{base_url}/chat/completions",
             headers={
@@ -117,99 +108,77 @@ Return valid JSON only, no explanations or additional text."""
         print(f"[Interview Service] Response status: {response.status_code}")
         
         if response.status_code == 200:
-            # Safe response parsing - get text first
             response_text = response.text.strip()
-            print(f"[Interview Service] Raw response text: {response_text[:200]}...")
-            
+            print(f"[Interview Service] Raw response text (first 400 chars): {response_text[:400]}...")
+
             if not response_text:
                 print(f"[Interview Service] Empty response from AI")
                 raise ValueError("Empty response from AI")
-            
-            # Try to extract JSON from different possible structures
-            questions = []
-            
-            # Method 1: Look for standard OpenAI format
+
             try:
                 response_json = response.json()
-                if 'choices' in response_json and len(response_json['choices']) > 0:
-                    content = response_json['choices'][0].get('message', {}).get('content', '').strip()
-                    print(f"[Interview Service] Found OpenAI format response")
-                elif 'data' in response_json:
-                    content = response_json.get('data', {}).get('content', '').strip()
-                    print(f"[Interview Service] Found data format response")
-                else:
-                    content = response_text
-                    print(f"[Interview Service] Using raw text response")
-                    
-                # Extract JSON from content
-                if content.startswith('```json'):
-                    content = content[7:-3].strip()
-                elif content.startswith('```'):
-                    content = content[3:-3].strip()
-                
-                print(f"[Interview Service] Cleaned content length: {len(content)}")
-                
-                # Parse JSON safely
-                try:
-                    rounds_data = json.loads(content)
-                    print(f"[Interview Service] Successfully parsed JSON")
-                    
-                    # Check for structured rounds format
-                    if all(key in rounds_data for key in ['hr', 'technical', 'scenario']):
-                        rounds = {
-                            'hr': rounds_data['hr'],
-                            'technical': rounds_data['technical'], 
-                            'scenario': rounds_data['scenario']
-                        }
-                        total_questions = sum(len(rounds[key]) for key in rounds)
-                        print(f"[Interview Service] Found {total_questions} questions in structured rounds format")
-                        print(f"[Interview Service] HR: {len(rounds['hr'])}, Technical: {len(rounds['technical'])}, Scenario: {len(rounds['scenario'])}")
-                        return rounds
-                    elif 'questions' in rounds_data:
-                        # Fallback to old format for compatibility
-                        questions = rounds_data['questions']
-                        print(f"[Interview Service] Found {len(questions)} questions in legacy format")
-                        # Convert to rounds structure
-                        hr_questions = [q['question'] for q in questions if q.get('type') == 'behavioral'][:3]
-                        tech_questions = [q['question'] for q in questions if q.get('type') == 'technical'][:5]
-                        scenario_questions = [q['question'] for q in questions if q.get('type') in ['behavioral', 'scenario']][3:6]
-                        
-                        # Fill with remaining questions if needed
-                        all_questions = [q['question'] for q in questions]
-                        while len(hr_questions) < 3:
-                            hr_questions.append(all_questions[len(hr_questions) % len(all_questions)])
-                        while len(tech_questions) < 5:
-                            tech_questions.append(all_questions[len(tech_questions) % len(all_questions)])
-                        while len(scenario_questions) < 3:
-                            scenario_questions.append(all_questions[len(scenario_questions) % len(all_questions)])
-                            
-                        return {
-                            'hr': hr_questions[:3],
-                            'technical': tech_questions[:5],
-                            'scenario': scenario_questions[:3]
-                        }
-                    else:
-                        print(f"[Interview Service] No valid structure found, using fallback")
-                        raise ValueError("Invalid response structure from AI")
-                            
-                except json.JSONDecodeError as e:
-                    print(f"[Interview Service] JSON parsing error: {e}")
-                    print(f"[Interview Service] Content that failed: {content[:500]}...")
-                    raise ValueError(f"Invalid JSON from AI: {e}")
-                    
-                print(f"[Interview Service] Successfully processed {len(questions)} questions")
-                return questions
-                
-            except Exception as e:
-                print(f"[Interview Service] Response parsing error: {e}")
-                raise ValueError(f"Failed to parse AI response: {e}")
-                
+            except ValueError:
+                response_json = None
+
+            if response_json and 'choices' in response_json and len(response_json['choices']) > 0:
+                content = response_json['choices'][0].get('message', {}).get('content', '').strip()
+                print(f"[Interview Service] Extracted content from OpenAI-style response")
+            elif response_json and 'data' in response_json:
+                content = response_json.get('data', {}).get('content', '').strip()
+                print(f"[Interview Service] Extracted content from data-style response")
+            else:
+                content = response_text
+                print(f"[Interview Service] Using raw text response for parsing")
+
+            if content.startswith('```json'):
+                content = content[7:-3].strip()
+            elif content.startswith('```'):
+                content = content[3:-3].strip()
+
+            print(f"[Interview Service] Cleaned content (first 400 chars): {content[:400]}...")
+
+            try:
+                payload = json.loads(content)
+            except json.JSONDecodeError as e:
+                print(f"[Interview Service] JSON parse failure: {e}")
+                raise ValueError(f"Invalid JSON from AI: {e}")
+
+            if 'questions' in payload and isinstance(payload['questions'], dict):
+                rounds = payload['questions']
+                print(f"[Interview Service] Response includes top-level 'questions'")
+            elif all(k in payload for k in ['hr', 'technical', 'scenario']):
+                rounds = {
+                    'hr': payload['hr'],
+                    'technical': payload['technical'],
+                    'scenario': payload['scenario']
+                }
+                print(f"[Interview Service] Response uses direct round keys")
+            else:
+                print(f"[Interview Service] Response structure missing required keys, falling back")
+                raise ValueError("Missing required question categories in AI response")
+
+            for key in ['hr', 'technical', 'scenario']:
+                if key not in rounds or not isinstance(rounds[key], list):
+                    raise ValueError(f"Invalid or missing '{key}' question list")
+
+            q_total = sum(len(rounds[key]) for key in ['hr', 'technical', 'scenario'])
+            if q_total < 6:
+                raise ValueError(f"Not enough questions ({q_total}) returned by AI")
+
+            # Optional trim to keep 8 max if too many
+            for key, max_len in [('hr', hr_count), ('technical', technical_count), ('scenario', scenario_count)]:
+                if len(rounds[key]) > max_len:
+                    rounds[key] = rounds[key][:max_len]
+
+            print(f"[Interview Service] Parsed rounds: hr={len(rounds['hr'])}, technical={len(rounds['technical'])}, scenario={len(rounds['scenario'])}")
+            return rounds
+
         else:
             error_text = response.text
             print(f"[Interview Service] OpenRouter API error: {response.status_code}")
-            print(f"[Interview Service] Error response: {error_text[:200]}...")
+            print(f"[Interview Service] Error response text: {error_text[:400]}...")
             raise Exception(f"OpenRouter API error: {response.status_code}")
-            
+
     except requests.exceptions.Timeout:
         print(f"[Interview Service] Request timeout")
         raise Exception("AI service timeout")
@@ -220,9 +189,9 @@ Return valid JSON only, no explanations or additional text."""
         print(f"[Interview Service] Critical error: {str(e)}")
         import traceback
         print(f"[Interview Service] Traceback: {traceback.format_exc()}")
-        # Return fallback questions
         print(f"[Interview Service] Using fallback questions")
-        return get_fallback_interview_questions(domain, role, experience_int, question_count)
+        return get_fallback_interview_questions(domain, role, experience_int, total_questions)
+
 
 def get_fallback_interview_questions(domain, role, experience, question_count):
     """
@@ -361,10 +330,62 @@ def evaluate_interview_answers(questions, answers, domain, role, experience):
     if not api_key:
         raise ValueError("OpenRouter API key not configured")
     
+    # Normalize answers to dict format
+    normalized_answers = []
+    for i, ans in enumerate(answers):
+        if isinstance(ans, dict):
+            normalized_answers.append({
+                "question": ans.get("question", ""),
+                "answer": ans.get("answer", "")
+            })
+        else:
+            # Determine the fallback question text
+            fallback_question = ""
+            if isinstance(questions, dict):
+                qlist = []
+                for key in ['hr', 'technical', 'scenario']:
+                    part = questions.get(key, [])
+                    if isinstance(part, list):
+                        qlist.extend(part)
+                fallback_question = qlist[i] if i < len(qlist) else ""
+            elif isinstance(questions, list):
+                q_item = questions[i] if i < len(questions) else ""
+                if isinstance(q_item, dict):
+                    fallback_question = q_item.get('question', '')
+                else:
+                    fallback_question = str(q_item)
+
+            normalized_answers.append({
+                "question": fallback_question,
+                "answer": str(ans)
+            })
+
+    answers = normalized_answers
+    print("Normalized answers for evaluation:", answers)
+
+    # Build question list for evaluation from questions object
+    questions_list = []
+    if isinstance(questions, dict):
+        for key in ['hr', 'technical', 'scenario']:
+            part = questions.get(key, [])
+            if isinstance(part, list):
+                questions_list.extend(part)
+    elif isinstance(questions, list):
+        questions_list = questions
+
     # Prepare Q&A pairs for evaluation
     qa_pairs = []
-    for i, (q, a) in enumerate(zip(questions, answers)):
-        qa_pairs.append(f"Q{i+1}: {q['question']}\nA{i+1}: {a}")
+    for i, a in enumerate(answers):
+        q_text = ""
+        if i < len(questions_list):
+            q_item = questions_list[i]
+            if isinstance(q_item, dict):
+                q_text = q_item.get('question', '')
+            else:
+                q_text = str(q_item)
+
+        a_text = a.get('answer', '') if isinstance(a, dict) else str(a)
+        qa_pairs.append(f"Q{i+1}: {q_text}\nA{i+1}: {a_text}")
     
     qa_text = "\n\n".join(qa_pairs)
     
@@ -456,11 +477,29 @@ def get_fallback_evaluation(questions, answers):
     total_score = 0
     
     for i, (q, a) in enumerate(zip(questions, answers)):
+        # safe answer text extraction
+        if isinstance(a, dict):
+            a_text = str(a.get('answer', '')).strip()
+        else:
+            a_text = str(a).strip()
+
+        # skip empty answers
+        if not a_text:
+            continue
+
+        # question text handling for fallback and context
+        if isinstance(q, dict):
+            question_text = str(q.get('question', ''))
+            q_type = q.get('type', '').lower()
+        else:
+            question_text = str(q)
+            q_type = ''
+
         # Base score on answer length and content
-        if len(a.strip()) < 20:
+        if len(a_text) < 20:
             score = random.randint(40, 60)
             feedback = "Answer is too brief. Provide more detail and specific examples."
-        elif len(a.strip()) < 50:
+        elif len(a_text) < 50:
             score = random.randint(60, 75)
             feedback = "Good start, but could benefit from more depth and specific examples."
         else:
@@ -468,9 +507,9 @@ def get_fallback_evaluation(questions, answers):
             feedback = "Well-structured answer with good detail."
         
         suggestions = "Consider adding specific examples from your experience."
-        if q['type'] == 'technical':
+        if q_type == 'technical':
             suggestions = "Include technical details and specific technologies you've used."
-        elif q['type'] == 'behavioral':
+        elif q_type == 'behavioral':
             suggestions = "Focus on the STAR method: Situation, Task, Action, Result."
         
         per_question_feedback.append({
@@ -482,7 +521,10 @@ def get_fallback_evaluation(questions, answers):
         
         total_score += score
     
-    overall_score = int(total_score / len(questions))
+    if len(questions) > 0:
+        overall_score = int(total_score / len(questions))
+    else:
+        overall_score = 0
     
     # Generate generic strengths and improvements
     strengths = [

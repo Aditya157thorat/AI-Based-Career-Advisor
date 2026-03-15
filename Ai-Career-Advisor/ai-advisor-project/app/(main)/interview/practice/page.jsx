@@ -121,16 +121,23 @@ export default function InterviewPage() {
 
       console.log("🚀 Starting interview generation...");
       
+      const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000";
+
       // Add timeout protection
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
       
-      const response = await fetch("/api/interview/generate", {
+      const response = await fetch(`${BACKEND_URL}/api/interview/generate`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           "Authorization": `Bearer ${token}`,
         },
+        body: JSON.stringify({
+          role: profile.role || "Software Developer",
+          domain: profile.domain || "Technology",
+          experience: profile.experience || "3"
+        }),
         signal: controller.signal
       });
       
@@ -186,7 +193,8 @@ export default function InterviewPage() {
         const token = await getToken();
         if (!token) return;
 
-        const response = await fetch("/api/interview/history", {
+        const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5000";
+        const response = await fetch(`${BACKEND_URL}/api/interview/history`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -247,6 +255,15 @@ export default function InterviewPage() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleGenerateNew = () => {
+    setSessionData(null);
+    setResults(null);
+    setAnswers({});
+    setCurrentRound('hr');
+    setCurrentQuestionIndex(0);
+    setError(null);
   };
 
   if (loading && !sessionData) {
@@ -372,46 +389,38 @@ export default function InterviewPage() {
 
   if (!sessionData) {
     return (
-      <div className="container mx-auto px-4 py-8">
-        <Card className="max-w-2xl mx-auto">
-          <CardContent className="p-8">
-            <div className="text-center">
-              <Brain className="h-12 w-12 mx-auto mb-4 text-primary" />
-              <h2 className="text-2xl font-bold mb-4">Interview Practice</h2>
-              <p className="text-muted-foreground mb-6">
+      <div className="container mx-auto px-4 py-12 flex justify-center">
+        <Card className="max-w-3xl w-full mx-auto rounded-xl border border-gray-700 shadow-md bg-slate-900/70">
+          <CardContent className="p-10 md:p-14">
+            <div className="text-center space-y-8">
+              <Brain className="h-20 w-20 mx-auto text-primary" />
+              <h2 className="text-4xl font-bold">Interview Practice</h2>
+              <p className="text-lg text-muted-foreground">
                 Generate personalized interview questions based on your profile and experience.
               </p>
-              
-              <Button 
-                size="lg" 
-                className="px-8 py-6 text-base font-semibold text-white bg-primary hover:bg-primary/90 rounded-lg transition-colors"
-                onClick={generateInterview}
-                disabled={loading}
-              >
-                {loading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Generating Interview Questions...
-                  </>
-                ) : (
-                  <>
-                    <Brain className="mr-2 h-4 w-4" />
-                    Generate Interview Questions
-                  </>
-                )}
-              </Button>
-              
-              {/* Debug Panel */}
-              {process.env.NODE_ENV === 'development' && (
-                <div className="mt-4 p-4 bg-gray-100 rounded text-left">
-                  <h4 className="font-bold mb-2">Debug Info:</h4>
-                  <p>Loading: {loading ? 'true' : 'false'}</p>
-                  <p>Error: {error || 'none'}</p>
-                  <p>Session Data: {sessionData ? 'exists' : 'none'}</p>
-                  <p>Profile: {profile ? 'exists' : 'none'}</p>
-                  <p>Onboarded: {profile?.onboarded ? 'true' : 'false'}</p>
-                </div>
-              )}
+              <p className="text-base text-gray-300 max-w-xl mx-auto">
+                Practice makes confidence. Start your AI-powered mock interview and prepare for real opportunities.
+              </p>
+              <div className="flex justify-center">
+                <Button
+                  size="lg"
+                  onClick={generateInterview}
+                  disabled={loading}
+                  className="px-8 py-4 text-lg font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-colors duration-200 min-w-[280px]"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="mr-3 h-5 w-5 animate-spin" />
+                      Generating Interview Questions...
+                    </>
+                  ) : (
+                    <>
+                      <Brain className="mr-2 h-5 w-5" />
+                      Generate Interview Questions
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>

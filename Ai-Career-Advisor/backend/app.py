@@ -6,9 +6,12 @@ from dotenv import load_dotenv
 from extensions import db
 from middleware import require_auth
 from models import User, UserProfile, MockTest, MockTestAttempt, Document, InterviewSession
+from services.interview_service import generate_interview_questions
 
 # Load environment variables
 load_dotenv()
+OPENROUTER_API_KEY = os.getenv('OPENROUTER_API_KEY')
+print("[AI] OpenRouter key loaded:", OPENROUTER_API_KEY[:10] if OPENROUTER_API_KEY else "None")
 
 # Initialize Flask app
 app = Flask(__name__)
@@ -400,18 +403,17 @@ def generate_interview():
             db.session.commit()
             print(f"[Interview API] Created mock profile for testing")
         
-        # Extract role and experience from request or use profile values
-        role = request_data.get('role') or profile.role if profile else 'Software Developer'
-        experience = request_data.get('experience') or profile.experience if profile else '3'
-        
+        # Extract role, experience, skills from request or use profile values
+        role = request_data.get('role') or (profile.role if profile else 'Software Developer')
+        experience = request_data.get('experience') or (profile.experience if profile else '3')
+        skills = request_data.get('skills') or (profile.skills if profile and getattr(profile, 'skills', None) else 'Not specified')
+
         # Use profile values for domain as well
         domain = profile.domain or 'Technology'
-        
-        print(f"[Interview API] Using role: {role}, experience: {experience}, domain: {domain}")
-        
-        # Generate questions
-        print(f"[Interview API] Generating interview questions...")
-        questions = generate_interview_questions(domain, role, experience)
+
+        print(f"[AI] Using role: {role}, experience: {experience}, domain: {domain}, skills: {skills}")
+        print(f"[AI] Generating interview questions...")
+        questions = generate_interview_questions(domain, role, experience, skills)
         
         if not questions:
             print(f"[Interview API] Question generation failed - no questions returned")
@@ -455,6 +457,11 @@ def generate_interview():
             'domain': domain,
             'role': role,
             'experience': experience,
+            'questions': {
+                'hr': questions.get('hr', []),
+                'technical': questions.get('technical', []),
+                'scenario': questions.get('scenario', [])
+            },
             'rounds': {
                 'hr': questions.get('hr', []),
                 'technical': questions.get('technical', []),
@@ -485,15 +492,39 @@ def submit_interview(session_id):
     """
     try:
         user_id = g.user_id
-        data = request.get_json()
-        
-        if not data or 'answers' not in data:
+        data = request.get_json(silent=True)
+
+        if not data:
             return jsonify({
-                'error': 'No answers provided'
+                'error': 'Invalid request body',
+                'message': 'JSON required'
             }), 400
-        
-        answers = data['answers']
-        
+
+        answers = data.get('answers', [])
+        questions_payload = data.get('questions', [])
+
+        # Some clients may send answers as stringified JSON
+        if isinstance(answers, str):
+            import json
+            try:
+                answers = json.loads(answers)
+            except json.JSONDecodeError:
+                return jsonify({
+                    'error': 'Invalid answers payload',
+                    'message': 'Could not parse answers JSON'
+                }), 400
+
+        # Ensure answers is iterable list/dict as expected by evaluation logic.
+        if isinstance(answers, dict):
+            # preserve original structure if object but not list
+            answers = [answers]
+
+        if not isinstance(answers, list):
+            return jsonify({
+                'error': 'Invalid answers format',
+                'message': 'answers must be a list'
+            }), 400
+
         # Fetch interview session with user isolation
         session = InterviewSession.query.filter_by(id=session_id, user_id=user_id).first()
         if not session:
@@ -506,15 +537,49 @@ def submit_interview(session_id):
                 'error': 'Interview already submitted'
             }), 400
         
+        # Normalize answers to expected structured format
+        normalized_answers = []
+        # flatten questions from session into a list for indexing fallback
+        session_questions = []
+        if isinstance(session.questions, dict):
+            for key in ['hr', 'technical', 'scenario']:
+                qlist = session.questions.get(key, [])
+                if isinstance(qlist, list):
+                    session_questions.extend(qlist)
+        elif isinstance(session.questions, list):
+            session_questions = session.questions
+
+        for i, ans in enumerate(answers):
+            if isinstance(ans, str):
+                question_text = session_questions[i] if i < len(session_questions) else ""
+                normalized_answers.append({
+                    "question": question_text,
+                    "answer": ans
+                })
+            elif isinstance(ans, dict):
+                # Ensure required keys
+                normalized_answers.append({
+                    "question": ans.get("question", ""),
+                    "answer": ans.get("answer", "")
+                })
+            else:
+                normalized_answers.append({
+                    "question": session_questions[i] if i < len(session_questions) else "",
+                    "answer": str(ans)
+                })
+        answers = normalized_answers
+
+        print(f"Normalized answers: {answers}")
+
         # Import interview service
         from services.interview_service import evaluate_interview_answers
-        
+
         # Evaluate answers
         feedback = evaluate_interview_answers(
-            session.questions, 
-            answers, 
-            session.domain, 
-            session.role, 
+            session.questions,
+            answers,
+            session.domain,
+            session.role,
             session.experience
         )
         

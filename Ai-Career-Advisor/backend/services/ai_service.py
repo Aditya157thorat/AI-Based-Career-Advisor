@@ -23,7 +23,7 @@ def generate_career_advice(prompt_text):
         return get_fallback_career_advice(prompt_text)
 
     try:
-        print("DEBUG: Attempting OpenRouter API call with GPT-3.5-turbo...")
+        print("[AI] Attempting OpenRouter API call with gpt-4o-mini...")
         headers = {
             "Authorization": f"Bearer {OPENROUTER_API_KEY}",
             "Content-Type": "application/json",
@@ -31,19 +31,18 @@ def generate_career_advice(prompt_text):
             "X-Title": "AI Career Advisor"
         }
         
-        # Enhanced prompt for structured JSON output
+        # Enhanced prompt for structured JSON output (career match format)
         structured_prompt = f"""{prompt_text}
 
 Please respond ONLY with valid JSON in this exact format:
 {{
-  "recommendations": [
+  "careers": [
     {{
-      "title": "Career Path Name",
-      "why_match": "Why this matches your profile",
-      "required_skills": ["Skill 1", "Skill 2", "Skill 3"],
-      "learning_resources": ["Resource 1", "Resource 2"],
-      "salary_range": "$X,XXX - $Y,YYY",
-      "next_steps": ["Step 1", "Step 2", "Step 3"]
+      "title": "Career name",
+      "match_score": 95,
+      "description": "short explanation",
+      "required_skills": ["skill1", "skill2"],
+      "growth_outlook": "future scope"
     }}
   ]
 }}
@@ -51,7 +50,7 @@ Please respond ONLY with valid JSON in this exact format:
 Do not include any text outside the JSON. Do not use markdown formatting."""
         
         data = {
-            "model": "openai/gpt-3.5-turbo",
+            "model": "openai/gpt-4o-mini",
             "messages": [
                 {"role": "user", "content": structured_prompt}
             ],
@@ -96,14 +95,32 @@ Do not include any text outside the JSON. Do not use markdown formatting."""
                         content = content.split("```")[1].split("```")[0]
                     
                     parsed_response = json.loads(content)
-                    if 'recommendations' in parsed_response:
-                        print(f"DEBUG: Successfully parsed {len(parsed_response['recommendations'])} recommendations")
+                    if 'careers' in parsed_response and isinstance(parsed_response['careers'], list):
+                        # Convert to a recommendations-like structure for frontend compatibility
+                        converted = {
+                            'recommendations': [
+                                {
+                                    'title': career.get('title', 'Unknown Career'),
+                                    'why_match': career.get('description', 'Matches your profile'),
+                                    'required_skills': career.get('required_skills', []),
+                                    'learning_resources': career.get('learning_resources', []),
+                                    'salary_range': career.get('growth_outlook', 'TBD'),
+                                    'next_steps': career.get('next_steps', []),
+                                    'match_score': career.get('match_score', 0)
+                                }
+                                for career in parsed_response['careers']
+                            ]
+                        }
+                        print(f"[AI] Successfully parsed {len(converted['recommendations'])} career recommendations")
+                        return json.dumps(converted)
+                    elif 'recommendations' in parsed_response and isinstance(parsed_response['recommendations'], list):
+                        print(f"[AI] Successfully parsed {len(parsed_response['recommendations'])} recommendations")
                         return json.dumps(parsed_response)
                     else:
-                        print("DEBUG: No recommendations in parsed JSON, using fallback")
+                        print("[AI] No recommendations in parsed JSON, using fallback")
                         return get_fallback_career_advice(prompt_text)
                 except json.JSONDecodeError as e:
-                    print(f"DEBUG: JSON decode error: {e}, using fallback")
+                    print(f"[AI] JSON decode error: {e}, using fallback")
                     return get_fallback_career_advice(prompt_text)
                 except Exception as e:
                     print(f"DEBUG: Parsing error: {e}, using fallback")
